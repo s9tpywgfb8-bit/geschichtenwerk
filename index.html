@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1a1530">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Geschichtenwerk">
+<title>Geschichtenwerk</title>
+<style>
+:root{color-scheme:dark;--bg:#1a1530;--bg2:#241d42;--card:#2d2552;--line:#3d3468;--ink:#f3eefc;--mute:#b6abd6;--acc:#ff6b8b;--acc2:#ffd3dc;--paper:#fbf8f2;--pink:#ff6b8b;
+--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+body{padding-top:var(--safe-t);padding-bottom:calc(var(--safe-b) + 8px)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:8px 14px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#2a0712;font-weight:700}
+button.ghost{background:transparent}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+input,select,textarea{width:100%;font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:14px;color:var(--mute);margin:14px 0 6px}
+h1,h2,h3{line-height:1.1;margin:0}
+header{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+header h1{font:800 22px/1 Georgia,"Iowan Old Style",serif;flex:1;letter-spacing:.2px}
+header h1 b{color:var(--acc)}
+#pill{font-size:13px;border-radius:99px;padding:6px 12px;min-height:34px;background:var(--bg2)}
+#pill.ok{border-color:#7fe0b5;color:#bff3db}
+main{max-width:860px;margin:0 auto;padding:16px}
+nav.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+nav.tabs button{flex:1}
+nav.tabs button.on{background:var(--acc2);color:#2a0712;border-color:var(--acc2);font-weight:700}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 140px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:38px;padding:6px 12px;border-radius:99px;font-size:15px;background:var(--bg)}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#2a0712;font-weight:600}
+.mute{color:var(--mute);font-size:14px}
+.hero{background:linear-gradient(160deg,#3a2b6e,#1a1530 70%);border-radius:20px;padding:26px 20px;margin-bottom:16px;border:1px solid var(--line)}
+.hero h2{font:800 34px/1.05 Georgia,"Iowan Old Style",serif}
+.hero p{color:var(--mute);margin:10px 0 18px}
+.lib{display:grid;gap:10px}
+.lib .item{display:block;text-align:left;width:100%;padding:14px 16px;border-radius:14px;background:var(--bg2)}
+.lib .item b{font:700 19px/1.2 Georgia,serif;display:block}
+.char{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.char .row>*{flex:1 1 120px}
+.reader{background:var(--paper);color:#24202e;border-radius:18px;padding:22px 20px;font:18px/1.7 "Iowan Old Style",Palatino,Georgia,serif}
+.reader h2{font:700 28px/1.15 Georgia,serif;margin-bottom:6px}
+.reader h3{font:700 21px/1.2 Georgia,serif;margin:30px 0 4px;color:#6a1f36}
+.reader p{margin:0 0 1em}
+.reader .goal{font:14px/1.4 -apple-system,sans-serif;color:#7a6f8c;margin-bottom:12px}
+.reader .tools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.reader .tools button{min-height:36px;font-size:14px;padding:4px 10px;background:#efe9f8;color:#3a2b6e;border-color:#ddd2ee}
+.reader textarea{background:#fff;color:#24202e;font:17px/1.6 Georgia,serif;min-height:50vh;border-color:#ccc}
+.cursor::after{content:"▍";color:var(--acc);animation:b 1s steps(1) infinite}
+@keyframes b{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.cursor::after{animation:none}}
+.dock{position:sticky;bottom:calc(var(--safe-b) + 6px);margin-top:14px;background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 -8px 30px #0008}
+.dock textarea{min-height:46px;height:46px}.dock textarea:focus{height:96px}.dock label{font-size:13px;margin:0 0 4px}.dock{padding:10px}
+.bar{height:8px;background:var(--bg);border-radius:9px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--acc);width:0}
+.status{font-size:14px;color:var(--acc2);margin-top:6px;min-height:1.4em}
+.outl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:start;margin-bottom:8px}
+.outl span{padding-top:10px;color:var(--mute);font-size:14px;width:2.2em}
+.outl textarea{min-height:60px}
+.outl button{min-height:40px;padding:4px 10px}
+.model{display:block;width:100%;text-align:left;margin-bottom:8px;padding:12px 14px}
+.model.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.model small{display:block;color:var(--mute)}
+dialog{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:18px;max-width:520px;width:calc(100% - 24px);padding:18px}
+dialog::backdrop{background:#000a}
+.hidden{display:none!important}
+.danger{color:#ffb4c2}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--acc2)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Geschichten<b>werk</b></h1>
+  <button id="pill" title="Modellstatus">Modell: nicht geladen</button>
+</header>
+<main id="app"><p class="mute">Lädt …</p></main>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+<script type="module">
+{
+/* ================= Daten & Speicher (nur lokal, IndexedDB) ================= */
+const DB = (() => {
+  let dbp;
+  const open = () => dbp ??= new Promise((res, rej) => {
+    const r = indexedDB.open('geschichtenwerk', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('stories', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('stories', mode); const s = t.objectStore('stories'); const out = fn(s); t.oncomplete = () => res(out?.result ?? out); t.onerror = () => rej(t.error); }); };
+  return {
+    all: () => tx('readonly', s => s.getAll()),
+    put: st => tx('readwrite', s => s.put(JSON.parse(JSON.stringify(st)))),
+    del: id => tx('readwrite', s => s.delete(id)),
+  };
+})();
+const SET_KEY = 'gw-settings';
+const settings = Object.assign({ model: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', ctx: 4096, temp: 0.85, autoload: false }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch { return {}; } })());
+const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch {} };
+try { navigator.storage?.persist?.(); } catch {}
+
+const MODELS = [
+  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', name: 'Qwen 2.5 · 3B', note: 'Empfohlen. Gutes Deutsch, ausgewogen. ca. 2,5 GB Speicher' },
+  { id: 'gemma-2-2b-it-q4f16_1-MLC', name: 'Gemma 2 · 2B', note: 'Schöne, flüssige Prosa. ca. 1,9 GB' },
+  { id: 'Qwen3-4B-q4f16_1-MLC', name: 'Qwen 3 · 4B', note: 'Beste Qualität, braucht ein neueres Handy. ca. 3,4 GB' },
+  { id: 'Qwen3-1.7B-q4f16_1-MLC', name: 'Qwen 3 · 1.7B', note: 'Schnell, für ältere Handys. ca. 2 GB' },
+  { id: 'Llama-3.2-3B-Instruct-q4f16_1-MLC', name: 'Llama 3.2 · 3B', note: 'Alternative, Deutsch etwas schwächer. ca. 2,3 GB' },
+  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', name: 'Qwen 2.5 · 1.5B', note: 'Notlösung für wenig Speicher. ca. 1,6 GB' },
+];
+
+const OPT = {
+  genre: ['Fantasy', 'Science-Fiction', 'Krimi', 'Thriller', 'Abenteuer', 'Romanze', 'Horror', 'Mystery', 'Märchen', 'Historisch', 'Humor', 'Drama', 'Dystopie', 'Kindergeschichte', 'Slice of Life'],
+  mood: ['spannend', 'düster', 'heiter', 'melancholisch', 'romantisch', 'humorvoll', 'episch', 'gemütlich', 'unheimlich', 'poetisch', 'actionreich', 'nachdenklich'],
+  era: ['Gegenwart', 'Nahe Zukunft', 'Ferne Zukunft', 'Mittelalter', 'Antike', '19. Jahrhundert', '1920er', '1980er', 'Zeitlos / Fantasiewelt'],
+  persp: ['Ich-Erzähler', 'Dritte Person, nah an der Hauptfigur', 'Allwissender Erzähler', 'Wechselnde Perspektiven'],
+  audience: ['Erwachsene', 'Jugendliche', 'Kinder'],
+  elements: ['Reise', 'Verrat', 'Geheimnis', 'Schatzsuche', 'Verbotene Liebe', 'Rache', 'Prophezeiung', 'Zeitreise', 'Familiengeheimnis', 'Überleben', 'Verwandlung', 'Freundschaft', 'Rätsel', 'Flucht', 'Duell', 'Neuanfang', 'Wendepunkt', 'Opfer'],
+  roles: ['Hauptfigur', 'Gegenspieler/in', 'Freund/in', 'Mentor/in', 'Liebesinteresse', 'Familie', 'Nebenfigur'],
+  traits: ['mutig', 'schüchtern', 'neugierig', 'sarkastisch', 'loyal', 'geheimnisvoll', 'ehrgeizig', 'verletzlich', 'klug', 'impulsiv', 'warmherzig', 'misstrauisch', 'humorvoll', 'stur', 'gerissen', 'träumerisch', 'pflichtbewusst', 'rebellisch'],
+};
+const LENGTHS = [
+  { v: 1, name: 'Kurz', words: 600 },
+  { v: 2, name: 'Mittel', words: 1200 },
+  { v: 3, name: 'Lang', words: 1900 },
+  { v: 4, name: 'Sehr lang', words: 2600 },
+];
+
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const words = t => (String(t).trim().match(/\S+/g) || []).length;
+
+const newBible = () => ({ premise: '', genre: [], mood: [], era: '', setting: '', persp: OPT.persp[1], audience: 'Erwachsene', characters: [], elements: [], notes: '', rules: '' });
+const newChar = () => ({ id: uid(), name: '', role: 'Hauptfigur', age: '', traits: [], desc: '' });
+
+/* ================= Modell (läuft lokal via WebGPU) ================= */
+const M = { engine: null, loading: false, id: null, progress: 0, text: '', lib: null };
+const MOCK = new URLSearchParams(location.search).has('mock');
+
+function setPill() {
+  const p = $('#pill');
+  p.classList.toggle('ok', !!M.engine);
+  p.textContent = M.engine ? 'Modell bereit' : M.loading ? `Lädt ${Math.round(M.progress * 100)} %` : 'Modell: nicht geladen';
+  const ms = $('#modelStatus'); if (ms) { ms.textContent = M.text; $('#modelBar').style.width = (M.progress * 100) + '%'; }
+}
+
+async function loadModel() {
+  if (M.engine && M.id === settings.model) return M.engine;
+  if (M.loading) throw new Error('Das Modell lädt gerade noch.');
+  if (MOCK) { M.engine = mockEngine(); M.id = settings.model; setPill(); return M.engine; }
+  if (!navigator.gpu) throw new Error('Dieser Browser unterstützt kein WebGPU. Auf dem iPhone: iOS 26 oder neuer mit Safari. Auf Android: aktuelles Chrome.');
+  M.loading = true; M.progress = 0; M.text = 'Starte …'; setPill();
+  try {
+    M.lib ??= await import('./webllm.js');
+    if (M.engine) { try { await M.engine.unload(); } catch {} M.engine = null; }
+    M.engine = await M.lib.CreateMLCEngine(settings.model, {
+      initProgressCallback: r => { M.progress = r.progress || 0; M.text = r.text || ''; setPill(); },
+    }, { context_window_size: settings.ctx });
+    M.id = settings.model; M.text = 'Bereit. Das Modell liegt jetzt auf deinem Handy und funktioniert ab sofort auch offline.';
+  } catch (e) {
+    M.engine = null;
+    throw new Error(/device|memory|OOM|allocate/i.test(String(e)) ? 'Zu wenig Grafikspeicher. Wähle in den Einstellungen ein kleineres Modell oder schließe andere Apps.' : 'Laden fehlgeschlagen: ' + (e.message || e));
+  } finally { M.loading = false; setPill(); }
+  return M.engine;
+}
+
+function mockEngine() {
+  const lorem = 'Der Regen trommelte gegen die Fensterläden, während Mara den Brief ein zweites Mal las. Ihre Finger zitterten. „Das kann nicht sein“, flüsterte sie, und der Geruch von nassem Holz und kaltem Rauch kroch durch die Ritzen.\n\nUnten in der Gasse rief jemand ihren Namen. ';
+  const e = { stopped: false, interruptGenerate() { e.stopped = true; }, unload() {},
+    chat: { completions: { create: async (req) => {
+      e.stopped = false;
+      const all = req.messages.map(m => m.content).join('\n');
+      const out = /GLIEDERUNG/.test(all) ? 'TITEL: Der Brief im Regen\nFIGUREN:\n- Mara: junge Buchbinderin, neugierig\n- Ilian: Kurier mit Geheimnis\nWELT: Eine Hafenstadt im Dauerregen.\nKAPITEL 1: Mara erhält einen rätselhaften Brief.\nKAPITEL 2: Sie folgt der Spur zum Hafen.\nKAPITEL 3: Die Wahrheit über Ilian.'
+        : /ZUSAMMENFASSUNG/.test(all) ? 'Mara erhält einen Brief und folgt der Spur.' : lorem.repeat(3);
+      return (async function* () { for (const w of out.split(/(?<=\s)/)) { if (e.stopped) return; await new Promise(r => setTimeout(r, 4)); yield { choices: [{ delta: { content: w } }] }; } })();
+    } } } };
+  return e;
+}
+
+/* Streaming-Helfer: liefert Text, entfernt Denk-Tags */
+async function gen(messages, { max_tokens = 1000, temperature = settings.temp, onText } = {}) {
+  const engine = await loadModel();
+  const req = { messages, stream: true, max_tokens, temperature, top_p: 0.92, frequency_penalty: 0.35, presence_penalty: 0.2 };
+  if (/^Qwen3/i.test(settings.model)) req.extra_body = { enable_thinking: false };
+  const it = await engine.chat.completions.create(req);
+  let raw = '';
+  for await (const ch of it) {
+    raw += ch.choices?.[0]?.delta?.content || '';
+    onText?.(clean(raw));
+  }
+  return clean(raw);
+}
+const clean = t => t.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/^\s+/, '');
+const stop = () => { try { M.engine?.interruptGenerate(); } catch {} };
+
+/* ================= Prompts ================= */
+const tok = s => Math.ceil(String(s).length / 3);   // grobe Schätzung
+const cutStart = (s, maxTok) => { s = String(s); const n = maxTok * 3; return s.length > n ? '…' + s.slice(-n) : s; };
+const cutEnd = (s, maxTok) => { s = String(s); const n = maxTok * 3; return s.length > n ? s.slice(0, n) + '…' : s; };
+
+const SYS = `Du bist ein preisgekrönter deutschsprachiger Romanautor. Du schreibst ausschließlich auf Deutsch, in lebendiger, bildreicher und detailreicher Prosa.
+Deine Regeln:
+- Erzähle szenisch: zeige statt zu erklären. Nutze Sinneseindrücke (Geräusche, Gerüche, Licht, Berührung), Gedanken und Gefühle der Figuren und viele lebendige Dialoge.
+- Lass dir Zeit. Erzähle jede Szene ausführlich und langsam, mit Atmosphäre und kleinen Details. Fasse niemals nur zusammen.
+- Bleib konsequent bei Figuren, Namen, Welt und Erzählperspektive.
+- Schreibe nur den Geschichtentext selbst: keine Überschriften, keine Erklärungen, keine Kommentare, keine Aufzählungen, keine Hinweise an den Leser.`;
+
+function bibleText(b, compact) {
+  const L = [];
+  if (b.premise) L.push('Idee: ' + b.premise);
+  if (b.genre?.length) L.push('Genre: ' + b.genre.join(', '));
+  if (b.mood?.length) L.push('Stimmung: ' + b.mood.join(', '));
+  if (b.era) L.push('Zeit: ' + b.era);
+  if (b.setting) L.push('Schauplatz/Welt: ' + b.setting);
+  if (b.persp) L.push('Erzählperspektive: ' + b.persp);
+  if (b.audience) L.push('Zielgruppe: ' + b.audience);
+  const cs = (b.characters || []).filter(c => c.name || c.desc);
+  if (cs.length) {
+    L.push('Figuren:');
+    for (const c of cs) L.push(`- ${c.name || 'Ohne Namen'} (${[c.role, c.age && c.age + ' Jahre'].filter(Boolean).join(', ')})${c.traits?.length ? ', Eigenschaften: ' + c.traits.join(', ') : ''}${c.desc ? '. ' + (compact ? cutEnd(c.desc, 80) : c.desc) : ''}`);
+  }
+  if (b.elements?.length) L.push('Handlungselemente: ' + b.elements.join(', '));
+  if (b.notes) L.push('Weitere Wünsche: ' + b.notes);
+  if (b.rules) L.push('Dauerhafte Vorgaben (immer beachten!): ' + b.rules);
+  return L.join('\n');
+}
+
+function planMessages(st) {
+  const n = st.chapterCount;
+  return [
+    { role: 'system', content: 'Du bist ein erfahrener deutschsprachiger Autor und Dramaturg. Du antwortest nur auf Deutsch und hältst dich exakt an das verlangte Format.' },
+    { role: 'user', content: `Entwirf die GLIEDERUNG für eine Geschichte mit genau ${n} Kapiteln.
+
+Vorgaben:
+${bibleText(st.bible)}
+
+Antworte exakt in diesem Format, ohne weiteren Text:
+TITEL: <ein packender Titel>
+FIGUREN:
+- <Name>: <Rolle, Aussehen, Wesen, Ziel in einem Satz>
+(alle wichtigen Figuren, übernimm vorgegebene Figuren mit ihren Namen)
+WELT: <Schauplatz und Atmosphäre in zwei Sätzen>
+KAPITEL 1: <was in diesem Kapitel passiert, zwei bis drei Sätze, mit konkreten Ereignissen>
+KAPITEL 2: ...
+bis KAPITEL ${n}. Baue Spannung auf, mit Wendepunkten, einem Höhepunkt kurz vor Schluss und einem befriedigenden Ende im letzten Kapitel.` },
+  ];
+}
+
+function parsePlan(txt, st) {
+  const t = txt.replace(/\*\*/g, '');
+  const title = t.match(/TITEL\s*:\s*(.+)/i)?.[1]?.trim();
+  if (title) st.title = title.replace(/^["„»]|["“«]$/g, '');
+  const world = t.match(/WELT\s*:\s*([^\n]+)/i)?.[1]?.trim();
+  if (world && !st.bible.setting) st.bible.setting = world;
+  const figBlock = t.match(/FIGUREN\s*:?\s*\n([\s\S]*?)(?:\n\s*WELT|\n\s*KAPITEL)/i)?.[1] || '';
+  for (const line of figBlock.split('\n')) {
+    const m = line.match(/^\s*[-*•]\s*([^:]{1,40}):\s*(.+)/);
+    if (!m) continue;
+    const name = m[1].trim();
+    if (st.bible.characters.some(c => c.name.toLowerCase() === name.toLowerCase())) continue;
+    st.bible.characters.push({ ...newChar(), name, role: 'Nebenfigur', desc: m[2].trim() });
+  }
+  const out = [];
+  for (const m of t.matchAll(/KAPITEL\s*(\d+)\s*[:.\-–)]\s*([^\n]+(?:\n(?!\s*KAPITEL)[^\n]+)*)/gi)) out.push(m[2].trim());
+  return out;
+}
+
+function chapterMessages(st, idx, part, parts, sofar, direction) {
+  const budget = settings.ctx - 1100;               // Platz für Ausgabe lassen
+  const lenWords = LENGTHS.find(l => l.v === st.length)?.words || 1200;
+  const partWords = Math.round(lenWords / parts);
+  const bible = bibleText(st.bible, true);
+  const outline = st.outline.map((o, i) => `Kapitel ${i + 1}: ${o}`).join('\n');
+  const prev = st.chapters.slice(0, idx).map((c, i) => `Kapitel ${i + 1}: ${c.summary || cutEnd(c.text, 60)}`);
+  const goal = st.outline[idx] || 'Führe die Handlung sinnvoll und spannend weiter.';
+  const prevTail = sofar ? sofar : (st.chapters[idx - 1]?.text || '');
+  let head = `ÜBER DIE GESCHICHTE „${st.title}“:\n${bible}`;
+  let tail = `\n\nJETZT: Kapitel ${idx + 1} von ${st.outline.length || '?'}.\nInhalt dieses Kapitels: ${goal}`;
+  if (direction) tail += `\nWichtige Anweisung des Lesers für dieses Kapitel: ${direction}`;
+  if (part === 0) tail += `\n\nSchreibe ${parts > 1 ? 'den ersten Teil von' : ''} Kapitel ${idx + 1}, etwa ${partWords} Wörter. ${parts > 1 ? 'Beginne das Kapitel und erzähle die ersten Szenen ausführlich. Beende diesen Teil mitten in der Handlung, nicht mit dem Kapitelende.' : 'Erzähle das ganze Kapitel ausführlich bis zu einem passenden Kapitelende.'}${idx > 0 ? ' Knüpfe nahtlos an das vorige Kapitel an.' : ''}`;
+  else tail += `\n\nSchreibe direkt dort weiter, wo der bisherige Text des Kapitels aufhört (ohne ihn zu wiederholen), etwa ${partWords} Wörter. ${part === parts - 1 ? 'Führe das Kapitel zu einem stimmigen Ende, gern mit einem Spannungsmoment, das neugierig auf das nächste Kapitel macht.' : 'Erzähle die nächsten Szenen ausführlich, das Kapitel ist danach noch nicht zu Ende.'}`;
+  tail += '\nNur der Erzähltext, ohne Überschrift.';
+  let left = budget - tok(SYS) - tok(head) - tok(tail);
+  const tailTok = Math.min(700, Math.max(250, Math.floor(left * 0.45)));
+  left -= tailTok;
+  let outlineTxt = tok(outline) < left * 0.4 ? outline : '';
+  left -= tok(outlineTxt);
+  let prevTxt = prev.join('\n');
+  while (tok(prevTxt) > left && prev.length > 1) { prev.shift(); prevTxt = '(frühere Kapitel ausgelassen)\n' + prev.join('\n'); }
+  prevTxt = cutStart(prevTxt, Math.max(0, left));
+  let body = head;
+  if (outlineTxt) body += `\n\nGESAMTER PLAN:\n${outlineTxt}`;
+  if (prevTxt) body += `\n\nBISHER GESCHAH:\n${prevTxt}`;
+  if (prevTail) body += `\n\n${sofar ? 'BISHERIGER TEXT DIESES KAPITELS (Ende)' : 'ENDE DES VORIGEN KAPITELS'}:\n${cutStart(prevTail, tailTok)}`;
+  return [{ role: 'system', content: SYS }, { role: 'user', content: body + tail }];
+}
+
+const summaryMessages = (st, text) => [
+  { role: 'system', content: 'Du fasst Geschichten präzise auf Deutsch zusammen.' },
+  { role: 'user', content: `ZUSAMMENFASSUNG: Fasse dieses Kapitel der Geschichte „${st.title}“ in 3 bis 5 Sätzen zusammen. Nenne die wichtigsten Ereignisse, Namen, Orte, offene Fragen und wie das Kapitel endet. Nur die Zusammenfassung.\n\n${cutStart(text, settings.ctx - 900)}` },
+];
+
+const nextGoalMessages = (st, direction) => [
+  { role: 'system', content: 'Du bist Dramaturg und antwortest kurz auf Deutsch.' },
+  { role: 'user', content: `Die Geschichte „${st.title}“:\n${cutEnd(bibleText(st.bible, true), 500)}\n\nBisher:\n${cutStart(st.chapters.map((c, i) => `Kapitel ${i + 1}: ${c.summary}`).join('\n'), 900)}\n${direction ? '\nWunsch des Lesers: ' + direction : ''}\n\nBeschreibe in zwei bis drei Sätzen, was im nächsten Kapitel passieren soll. Nur die Beschreibung.` },
+];
+
+/* ================= Erzeugen ================= */
+const job = { running: false, cancel: false };
+let wake = null;
+async function holdAwake(on) { try { if (on && 'wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); else { await wake?.release(); wake = null; } } catch {} }
+
+async function runJob(fn) {
+  if (job.running) return;
+  job.running = true; job.cancel = false; holdAwake(true); render();
+  try { await fn(); }
+  catch (e) { showStatus('⚠ ' + (e.message || e)); console.error(e); }
+  finally { job.running = false; holdAwake(false); render(); }
+}
+function showStatus(t) { state.status = t; const el = $('#status'); if (el) el.textContent = t; }
+
+async function makePlan(st) {
+  showStatus('Entwerfe Titel, Figuren und Kapitelplan …');
+  const txt = await gen(planMessages(st), { max_tokens: 1400, temperature: 0.8, onText: t => showStatus('Plane … ' + words(t) + ' Wörter') });
+  const out = parsePlan(txt, st);
+  if (!out.length) throw new Error('Das Modell hat keinen brauchbaren Plan geliefert. Bitte nochmal versuchen.');
+  st.outline = out.slice(0, Math.max(st.chapterCount, out.length));
+  await save(st);
+}
+
+async function writeChapter(st, idx, direction = '', mode = 'new') {
+  const parts = st.length;           // 1–4 Abschnitte je Kapitel = länger
+  if (!st.outline[idx]) {
+    showStatus('Überlege, wie es weitergeht …');
+    st.outline[idx] = (await gen(nextGoalMessages(st, direction), { max_tokens: 200 })).trim();
+  }
+  const old = st.chapters[idx];
+  const ch = mode === 'extend' && old ? old : { id: uid(), text: '', summary: '', versions: [] };
+  if (old && mode !== 'extend' && old.text) ch.versions = [...(old.versions || []), old.text].slice(-5);
+  st.chapters[idx] = ch;
+  let text = mode === 'extend' ? ch.text : '';
+  const start = mode === 'extend' ? 1 : 0, end = mode === 'extend' ? 2 : parts;
+  for (let p = start; p < end; p++) {
+    if (job.cancel) break;
+    showStatus(`Schreibe Kapitel ${idx + 1}${end - start > 1 ? `, Teil ${p - start + 1}/${end - start}` : ''} …`);
+    const msgs = chapterMessages(st, idx, p, mode === 'extend' ? 3 : parts, text, direction);
+    const base = text;
+    const piece = await gen(msgs, { max_tokens: 1100, onText: t => { ch.text = joinText(base, t); state.live = idx; paintLive(ch); } });
+    text = joinText(base, piece);
+    ch.text = text; await save(st);
+  }
+  state.live = null;
+  if (text && !job.cancel) {
+    showStatus(`Fasse Kapitel ${idx + 1} für das Gedächtnis zusammen …`);
+    ch.summary = (await gen(summaryMessages(st, text), { max_tokens: 260, temperature: 0.3 })).trim();
+  }
+  await save(st);
+  showStatus(job.cancel ? 'Angehalten.' : `Kapitel ${idx + 1} fertig · ${words(text)} Wörter.`);
+}
+const joinText = (a, b) => { b = b.replace(/^#+.*\n/, '').replace(/^(Kapitel|Teil)\s*\d+[^\n]*\n/i, ''); return a ? a.replace(/\s+$/, '') + (/[.!?…“"»]$/.test(a.trim()) ? '\n\n' : ' ') + b.trim() : b.trim(); };
+
+/* ================= Zustand & Ansichten ================= */
+const state = { view: 'lib', stories: [], cur: null, tab: 'read', newMode: 'free', draft: null, status: '', live: null, editing: null };
+async function save(st) { st.updated = Date.now(); await DB.put(st); }
+async function reload() { state.stories = (await DB.all()).sort((a, b) => b.updated - a.updated); }
+
+function go(view, extra = {}) { Object.assign(state, { view, status: '' }, extra); render(); scrollTo(0, 0); }
+
+function render() {
+  const app = $('#app');
+  const v = { lib: viewLib, new: viewNew, story: viewStory, settings: viewSettings }[state.view] || viewLib;
+  app.innerHTML = v();
+  bind(app);
+  setPill();
+}
+
+function viewLib() {
+  const items = state.stories.map(s => `<button class="item" data-open="${esc(s.id)}"><b>${esc(s.title || 'Unbenannt')}</b><span class="mute">${s.chapters.filter(c => c.text).length}/${s.outline.length} Kapitel · ${s.chapters.reduce((n, c) => n + words(c.text), 0).toLocaleString('de-DE')} Wörter · ${new Date(s.updated).toLocaleDateString('de-DE')}</span></button>`).join('');
+  return `<section class="hero"><h2>Deine Geschichten.<br>Nur auf deinem Handy.</h2>
+  <p>Beschreibe eine Idee oder setze sie aus Figuren, Eigenschaften und Zutaten zusammen. Ein Sprachmodell auf diesem Gerät schreibt sie Kapitel für Kapitel, und du kannst jederzeit eingreifen.</p>
+  <div class="row"><button class="pri" data-go="new">Neue Geschichte</button><button data-go="settings">Modell & Einstellungen</button></div></section>
+  ${items ? `<h3 style="margin:6px 0 10px">Bibliothek</h3><div class="lib">${items}</div>` : `<p class="mute">Noch keine Geschichten. Tipp: Lade zuerst unter „Modell & Einstellungen“ ein Modell (einmalig, am besten im WLAN).</p>`}`;
+}
+
+/* ---- Baukasten (auch zum späteren Anpassen genutzt) ---- */
+function chips(key, list, sel, multi = true) {
+  return `<div class="chips" data-chips="${key}" data-multi="${multi ? 1 : 0}">${list.map(o => `<button type="button" class="chip ${(multi ? sel.includes(o) : sel === o) ? 'on' : ''}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+}
+function builderForm(b, full) {
+  return `
+  ${full ? `<label for="b-premise">Grundidee (optional)</label><textarea id="b-premise" data-b="premise" placeholder="z. B. Eine Leuchtturmwärterin findet eine Flaschenpost, die aus der Zukunft stammt.">${esc(b.premise)}</textarea>` : ''}
+  <label>Genre</label>${chips('genre', OPT.genre, b.genre)}
+  <label>Stimmung</label>${chips('mood', OPT.mood, b.mood)}
+  <label>Zeit</label>${chips('era', OPT.era, b.era, false)}
+  <label for="b-setting">Schauplatz & Welt</label><textarea id="b-setting" data-b="setting" placeholder="z. B. Eine Inselstadt aus schiefen Holzhäusern, ständig in Nebel gehüllt">${esc(b.setting)}</textarea>
+  <label>Figuren</label>
+  <div id="chars">${b.characters.map(charCard).join('')}</div>
+  <button type="button" data-addchar>+ Figur hinzufügen</button>
+  <label>Handlungselemente</label>${chips('elements', OPT.elements, b.elements)}
+  <label>Erzählperspektive</label>${chips('persp', OPT.persp, b.persp, false)}
+  <label>Zielgruppe</label>${chips('audience', OPT.audience, b.audience, false)}
+  <label for="b-notes">Weitere Wünsche</label><textarea id="b-notes" data-b="notes" placeholder="z. B. Viel Dialog, ein überraschendes Ende, keine Gewalt">${esc(b.notes)}</textarea>`;
+}
+function charCard(c) {
+  return `<div class="char" data-char="${esc(c.id)}">
+    <div class="row"><input data-c="name" value="${esc(c.name)}" placeholder="Name" aria-label="Name"><input data-c="age" value="${esc(c.age)}" placeholder="Alter" inputmode="numeric" aria-label="Alter" style="flex:0 1 90px"></div>
+    <label>Rolle</label>${chips('role', OPT.roles, c.role, false)}
+    <label>Eigenschaften</label>${chips('traits', [...new Set([...OPT.traits, ...c.traits])], c.traits)}
+    <div class="row" style="margin-top:8px"><input data-addtrait placeholder="Eigene Eigenschaft + Enter" aria-label="Eigene Eigenschaft"></div>
+    <label>Aussehen, Hintergrund, Ziele</label><textarea data-c="desc" placeholder="z. B. Rotes Haar, Narbe am Kinn, sucht ihren verschwundenen Bruder">${esc(c.desc)}</textarea>
+    <button type="button" class="ghost danger" data-delchar>Figur entfernen</button></div>`;
+}
+function lengthForm(d) {
+  return `<div class="row"><div><label for="n-ch">Anzahl Kapitel</label><input id="n-ch" type="number" min="1" max="40" value="${d.chapterCount}" data-d="chapterCount"></div>
+  <div><label for="n-len">Länge je Kapitel</label><select id="n-len" data-d="length">${LENGTHS.map(l => `<option value="${l.v}" ${l.v === d.length ? 'selected' : ''}>${l.name} (~${l.words} Wörter)</option>`).join('')}</select></div></div>`;
+}
+
+function viewNew() {
+  const d = state.draft ||= { id: uid(), title: '', mode: 'free', bible: newBible(), outline: [], chapters: [], chapterCount: 8, length: 3, created: Date.now(), updated: Date.now() };
+  d.mode = state.newMode;
+  return `<nav class="tabs"><button data-go="lib" class="ghost" style="flex:0 0 auto">← Zurück</button></nav>
+  <h2 style="font:800 30px/1.1 Georgia,serif;margin-bottom:12px">Neue Geschichte</h2>
+  <nav class="tabs"><button data-nm="free" class="${d.mode === 'free' ? 'on' : ''}">Freie Beschreibung</button><button data-nm="build" class="${d.mode === 'build' ? 'on' : ''}">Baukasten</button></nav>
+  <div class="card" id="bib">
+  ${d.mode === 'free' ? `<label for="b-premise">Worum soll es gehen?</label><textarea id="b-premise" data-b="premise" style="min-height:200px" placeholder="Beschreibe frei: Figuren, Ort, Stimmung, was passieren soll, wie es enden könnte … Je mehr du schreibst, desto genauer wird die Geschichte.">${esc(d.bible.premise)}</textarea>
+  <label>Erzählperspektive</label>${chips('persp', OPT.persp, d.bible.persp, false)}` : builderForm(d.bible, true)}
+  ${lengthForm(d)}
+  </div>
+  <button class="pri" style="width:100%" data-create ${job.running ? 'disabled' : ''}>Plan erstellen & loslegen</button>
+  <p class="status" id="status">${esc(state.status)}</p>`;
+}
+
+function viewStory() {
+  const st = state.cur;
+  const tabs = `<nav class="tabs"><button data-go="lib" class="ghost" style="flex:0 0 auto">←</button><button data-tab="read" class="${state.tab === 'read' ? 'on' : ''}">Lesen</button><button data-tab="plan" class="${state.tab === 'plan' ? 'on' : ''}">Plan</button><button data-tab="bible" class="${state.tab === 'bible' ? 'on' : ''}">Figuren & Welt</button></nav>`;
+  let body = '';
+  if (state.tab === 'read') body = readerHTML(st);
+  if (state.tab === 'plan') body = `<div class="card"><p class="mute">Hier steht, was in jedem Kapitel passieren soll. Ändere es jederzeit, auch für Kapitel, die schon geschrieben sind (dann „Neu schreiben“ beim Kapitel tippen).</p>
+    <label for="s-title">Titel</label><input id="s-title" data-st="title" value="${esc(st.title)}">
+    <div class="row">${lengthForm(st)}</div>
+    <label>Kapitelplan</label>
+    ${st.outline.map((o, i) => `<div class="outl"><span>${i + 1}.</span><textarea data-ol="${i}">${esc(o)}</textarea><button type="button" class="ghost" data-delol="${i}" aria-label="Kapitel ${i + 1} aus dem Plan entfernen">✕</button></div>`).join('')}
+    <div class="row"><button type="button" data-addol>+ Kapitel anhängen</button><button type="button" data-replan ${job.running ? 'disabled' : ''}>Ungeschriebene Kapitel neu planen</button></div></div>`;
+  if (state.tab === 'bible') body = `<div class="card"><p class="mute">Änderungen gelten ab dem nächsten Kapitel, das geschrieben wird.</p>${builderForm(st.bible, true)}
+    <label for="b-rules">Dauerhafte Vorgaben für alle weiteren Kapitel</label><textarea id="b-rules" data-b="rules" placeholder="z. B. Lena darf nicht sterben. Mehr Humor. Schreibe im Präsens.">${esc(st.bible.rules)}</textarea></div>
+    <div class="card"><h3>Teilen & Sichern</h3><p class="mute">Kopiert den Text in die Zwischenablage oder speichert eine Datei auf dem Handy.</p>
+    <div class="row"><button data-copy>Text kopieren</button><button data-export-txt>Als Textdatei</button><button class="danger" data-delstory>Geschichte löschen</button></div></div>`;
+  const next = st.chapters.findIndex(c => !c?.text);
+  const nextIdx = next === -1 ? st.chapters.length : next;
+  const dock = `<div class="dock">
+    <label for="dir" style="margin-top:0">Regie für das nächste Kapitel (optional)</label>
+    <textarea id="dir" placeholder="z. B. Ein Fremder taucht auf. Mehr Dialog zwischen Mara und Ilian.">${esc(state.dir || '')}</textarea>
+    <div class="row" style="margin-top:8px">
+    ${job.running ? `<button class="pri" data-stop>■ Anhalten</button>` : `<button class="pri" data-next>Kapitel ${nextIdx + 1} schreiben</button><button data-all ${nextIdx >= st.outline.length ? 'disabled' : ''}>Alle restlichen schreiben</button>`}
+    </div><p class="status" id="status" aria-live="polite">${esc(state.status)}</p></div>`;
+  return tabs + body + dock;
+}
+
+function paras(t) { return esc(t).split(/\n{2,}|\n/).filter(x => x.trim()).map(p => `<p>${p}</p>`).join(''); }
+function readerHTML(st) {
+  const total = st.chapters.reduce((n, c) => n + words(c?.text), 0);
+  let h = `<article class="reader"><h2>${esc(st.title || 'Unbenannt')}</h2><div class="goal">${st.chapters.filter(c => c?.text).length} von ${st.outline.length} Kapiteln · ${total.toLocaleString('de-DE')} Wörter</div>`;
+  st.outline.forEach((goal, i) => {
+    const c = st.chapters[i];
+    h += `<section id="ch-${i}"><h3>Kapitel ${i + 1}</h3>`;
+    if (!c?.text) { h += `<div class="goal">Geplant: ${esc(goal)}</div>`; if (state.live === i) h += `<div class="live cursor"></div>`; h += '</section>'; return; }
+    if (state.editing === i) {
+      h += `<textarea id="edtxt" aria-label="Kapiteltext bearbeiten">${esc(c.text)}</textarea><div class="tools"><button data-edsave="${i}">Speichern</button><button data-edcancel>Abbrechen</button></div></section>`; return;
+    }
+    h += `<div class="live ${state.live === i ? 'cursor' : ''}" data-live="${i}">${paras(c.text)}</div>`;
+    if (!job.running) h += `<div class="tools"><button data-rw="${i}">Neu schreiben</button><button data-ext="${i}">Verlängern</button><button data-ed="${i}">Bearbeiten</button>${c.versions?.length ? `<button data-undo="${i}">Vorige Fassung</button>` : ''}<button data-delch="${i}">Text löschen</button></div>`;
+    h += '</section>';
+  });
+  return h + '</article>';
+}
+let paintT = 0;
+function paintLive(ch) {
+  const now = performance.now(); if (now - paintT < 120) return; paintT = now;
+  const i = state.live;
+  let el = $(`[data-live="${i}"]`);
+  if (!el) { const sec = $(`#ch-${i}`); if (!sec || state.tab !== 'read') return; sec.querySelector('.goal')?.remove(); el = sec.querySelector('.live') || sec.appendChild(document.createElement('div')); el.className = 'live cursor'; el.dataset.live = i; }
+  el.innerHTML = paras(ch.text);
+  const r = el.getBoundingClientRect(); if (r.bottom > innerHeight - 40 && r.bottom < innerHeight + 400) scrollBy(0, r.bottom - innerHeight + 220);
+}
+
+function viewSettings() {
+  return `<nav class="tabs"><button data-go="lib" class="ghost" style="flex:0 0 auto">← Zurück</button></nav>
+  <div class="card"><h3>Sprachmodell auf diesem Handy</h3>
+  <p class="mute">Das Modell wird einmalig heruntergeladen (am besten im WLAN) und danach im Browser-Speicher des Handys aufbewahrt. Geschrieben wird komplett auf dem Gerät, deine Geschichten verlassen es nie.</p>
+  ${MODELS.map(m => `<button class="model ${settings.model === m.id ? 'on' : ''}" data-model="${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(m.note)}</small></button>`).join('')}
+  <div class="row" style="margin-top:6px"><button class="pri" data-load ${M.loading ? 'disabled' : ''}>${M.engine && M.id === settings.model ? 'Geladen ✓' : 'Modell laden'}</button><button data-delmodel>Modell vom Handy löschen</button></div>
+  <div class="bar"><i id="modelBar"></i></div><p class="status" id="modelStatus">${esc(M.text)}</p>
+  ${navigator.gpu || MOCK ? '' : '<p class="danger">Dieser Browser bietet kein WebGPU an. Nötig ist Safari auf iOS 26 oder neuer, bzw. ein aktuelles Chrome auf Android.</p>'}
+  </div>
+  <div class="card"><h3>Schreibstil</h3>
+  <label for="s-temp">Kreativität: ${settings.temp.toFixed(2)}</label><input id="s-temp" type="range" min="0.4" max="1.2" step="0.05" value="${settings.temp}">
+  <label for="s-ctx">Gedächtnis (Kontext)</label><select id="s-ctx"><option value="4096" ${settings.ctx == 4096 ? 'selected' : ''}>Normal (4096 Tokens), spart Speicher</option><option value="8192" ${settings.ctx == 8192 ? 'selected' : ''}>Groß (8192 Tokens), merkt sich mehr, braucht mehr Speicher</option></select>
+  <p class="mute">Nach einer Änderung des Gedächtnisses das Modell neu laden.</p></div>
+  <div class="card"><h3>Sicherung</h3><p class="mute">Alle Geschichten als eine Datei sichern oder wiederherstellen. Die Datei bleibt auf deinem Handy.</p>
+  <div class="row"><button data-backup>Sicherung speichern</button><label class="hidden" for="imp">Datei</label><input id="imp" type="file" accept=".json,application/json" class="hidden"><button data-restore>Sicherung laden</button></div></div>
+  <details class="card"><summary>Datenschutz: so funktioniert es</summary><p class="mute">Die App besteht nur aus Dateien, die im Browser laufen. Es gibt keinen Server, kein Konto und keine Statistik. Eine Sicherheitsregel im Code erlaubt Netzwerkzugriffe ausschließlich zum Herunterladen der Modelldateien (huggingface.co, raw.githubusercontent.com). Text kann also gar nicht woanders hin geschickt werden. Gespeichert wird alles in der IndexedDB dieses Browsers.</p></details>`;
+}
+
+/* ================= Ereignisse ================= */
+function bind(app) {
+  app.onclick = onClick;
+  app.oninput = onInput;
+  app.onchange = onInput;
+  app.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('[data-addtrait]')) { e.preventDefault(); addTrait(e.target); } };
+}
+const curBible = () => (state.view === 'new' ? state.draft : state.cur).bible;
+const curStory = () => state.view === 'new' ? state.draft : state.cur;
+let saveT;
+const later = () => { if (state.view !== 'story') return; clearTimeout(saveT); saveT = setTimeout(() => save(state.cur), 400); };
+
+function addTrait(inp) {
+  const v = inp.value.trim(); if (!v) return;
+  const c = curBible().characters.find(x => x.id === inp.closest('[data-char]').dataset.char);
+  if (!c.traits.includes(v)) c.traits.push(v);
+  later(); keepScroll(render);
+}
+function keepScroll(fn) { const y = scrollY; fn(); scrollTo(0, y); }
+
+function onInput(e) {
+  const t = e.target;
+  if (t.dataset.b !== undefined) { curBible()[t.dataset.b] = t.value; later(); }
+  else if (t.dataset.c !== undefined) { const c = curBible().characters.find(x => x.id === t.closest('[data-char]').dataset.char); c[t.dataset.c] = t.value; later(); }
+  else if (t.dataset.d !== undefined) { curStory()[t.dataset.d] = Math.max(1, Math.min(40, +t.value || 1)); later(); }
+  else if (t.dataset.ol !== undefined) { state.cur.outline[+t.dataset.ol] = t.value; later(); }
+  else if (t.dataset.st !== undefined) { state.cur[t.dataset.st] = t.value; later(); }
+  else if (t.id === 'dir') state.dir = t.value;
+  else if (t.id === 's-temp') { settings.temp = +t.value; saveSettings(); t.previousElementSibling.textContent = `Kreativität: ${settings.temp.toFixed(2)}`; }
+  else if (t.id === 's-ctx' && e.type === 'change') { settings.ctx = +t.value; saveSettings(); M.id = null; }
+  else if (t.id === 'imp' && e.type === 'change') restore(t.files[0]);
+}
+
+async function onClick(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.go) return go(d.go);
+  if (d.open) { state.cur = state.stories.find(s => s.id === d.open); state.dir = ''; return go('story', { tab: 'read', editing: null }); }
+  if (d.nm) { state.newMode = d.nm; return render(); }
+  if (b.closest('[data-chips]')) {
+    const box = b.closest('[data-chips]'), key = box.dataset.chips, multi = box.dataset.multi === '1';
+    const charEl = b.closest('[data-char]');
+    const obj = charEl ? curBible().characters.find(x => x.id === charEl.dataset.char) : curBible();
+    if (multi) { const arr = obj[key]; const i = arr.indexOf(d.v); i >= 0 ? arr.splice(i, 1) : arr.push(d.v); b.classList.toggle('on'); }
+    else { obj[key] = obj[key] === d.v ? '' : d.v; $$('.chip', box).forEach(x => x.classList.toggle('on', x.dataset.v === obj[key])); }
+    return later();
+  }
+  if ('addchar' in d) { curBible().characters.push(newChar()); later(); return keepScroll(render); }
+  if ('delchar' in d) { const bb = curBible(); bb.characters = bb.characters.filter(x => x.id !== b.closest('[data-char]').dataset.char); later(); return keepScroll(render); }
+  if ('tab' in d) { state.tab = d.tab; state.editing = null; return render(); }
+  if ('create' in d) return createStory();
+  if ('next' in d || 'all' in d) {
+    const dir = state.dir || ''; state.dir = '';
+    const st = state.cur; state.tab = 'read';
+    return runJob(async () => {
+      do {
+        const n = st.chapters.findIndex(c => !c?.text); const idx = n === -1 ? st.chapters.length : n;
+        if ('all' in d && idx >= st.outline.length) break;
+        render(); $(`#ch-${idx}`)?.scrollIntoView({ block: 'start' });
+        await writeChapter(st, idx, dir);
+      } while ('all' in d && !job.cancel);
+    });
+  }
+  if ('stop' in d) { job.cancel = true; stop(); return showStatus('Halte an …'); }
+  if (d.rw || d.ext) {
+    const i = +(d.rw ?? d.ext), rw = !!d.rw;
+    const instr = await ask(rw ? `Kapitel ${i + 1} neu schreiben` : `Kapitel ${i + 1} verlängern`, rw ? 'Was soll anders werden? (optional) z. B. „Mehr Spannung, Ilian lügt Mara an“' : 'Was soll noch passieren? (optional)', state.cur.outline[i] && rw ? state.cur.outline[i] : '', rw ? 'Kapitelplan-Text (kannst du anpassen):' : null);
+    if (instr === null) return;
+    if (rw && instr.goal != null) state.cur.outline[i] = instr.goal;
+    return runJob(() => writeChapter(state.cur, i, instr.text, rw ? 'new' : 'extend'));
+  }
+  if (d.ed) { state.editing = +d.ed; return keepScroll(render); }
+  if ('edcancel' in d) { state.editing = null; return keepScroll(render); }
+  if (d.edsave) { const c = state.cur.chapters[+d.edsave]; c.versions = [...(c.versions || []), c.text].slice(-5); c.text = $('#edtxt').value; state.editing = null; await save(state.cur); showStatus('Gespeichert. Tipp: Die Zusammenfassung fürs Gedächtnis bleibt bestehen.'); return keepScroll(render); }
+  if (d.undo) { const c = state.cur.chapters[+d.undo]; const prev = c.versions.pop(); c.text = prev; await save(state.cur); return keepScroll(render); }
+  if (d.delch) { if (!(await confirmBox('Text dieses Kapitels löschen? Der Plan bleibt erhalten.'))) return; const c = state.cur.chapters[+d.delch]; c.versions = [...(c.versions || []), c.text].slice(-5); c.text = ''; c.summary = ''; await save(state.cur); return keepScroll(render); }
+  if (d.delol) { const i = +d.delol; state.cur.outline.splice(i, 1); state.cur.chapters.splice(i, 1); await save(state.cur); return keepScroll(render); }
+  if ('addol' in d) { state.cur.outline.push(''); await save(state.cur); return keepScroll(render); }
+  if ('replan' in d) return replan();
+  if ('copy' in d) { try { await navigator.clipboard.writeText(storyText(state.cur)); showStatus('Kopiert.'); } catch { showStatus('Kopieren nicht möglich.'); } return; }
+  if ('exportTxt' in d) return download(storyText(state.cur), (state.cur.title || 'geschichte') + '.txt', 'text/plain');
+  if ('delstory' in d) { if (!(await confirmBox(`„${state.cur.title}“ endgültig löschen?`))) return; await DB.del(state.cur.id); await reload(); return go('lib'); }
+  if (d.model) { settings.model = d.model; saveSettings(); return render(); }
+  if ('load' in d) { try { const p = loadModel(); render(); await p; } catch (err) { M.text = err.message; } return render(); }
+  if ('delmodel' in d) { if (!(await confirmBox('Die Dateien des gewählten Modells vom Handy löschen? (Geschichten bleiben erhalten)'))) return; try { M.lib ??= await import('./webllm.js'); if (M.id === settings.model) { await M.engine?.unload?.(); M.engine = null; M.id = null; } await M.lib.deleteModelAllInfoInCache(settings.model); M.text = 'Modell gelöscht.'; } catch (err) { M.text = 'Fehler: ' + err.message; } return render(); }
+  if ('backup' in d) return download(JSON.stringify({ app: 'geschichtenwerk', v: 1, stories: state.stories }, null, 1), 'geschichtenwerk-sicherung.json', 'application/json');
+  if ('restore' in d) return $('#imp').click();
+}
+$('#pill').onclick = () => go('settings');
+
+async function createStory() {
+  const d = state.draft;
+  const b = d.bible;
+  if (d.mode === 'free' && !b.premise.trim()) return showStatus('Bitte beschreibe kurz, worum es gehen soll.');
+  if (d.mode === 'build' && !b.premise.trim() && !b.genre.length && !b.characters.some(c => c.name) && !b.setting.trim()) return showStatus('Wähle mindestens ein Genre, eine Figur oder einen Schauplatz.');
+  d.title ||= 'Neue Geschichte';
+  await runJob(async () => {
+    await makePlan(d);
+    await reload();
+    state.cur = state.stories.find(s => s.id === d.id); state.draft = null; state.dir = '';
+    state.view = 'story'; state.tab = 'plan';
+    showStatus('Plan steht. Prüfe ihn, passe ihn an und tippe dann auf „Kapitel 1 schreiben“.');
+  });
+}
+
+async function replan() {
+  const st = state.cur;
+  const done = st.chapters.filter(c => c?.text).length;
+  await runJob(async () => {
+    showStatus('Plane die restlichen Kapitel neu …');
+    const total = Math.max(st.chapterCount, done + 1);
+    const msgs = [
+      { role: 'system', content: 'Du bist ein erfahrener deutschsprachiger Dramaturg. Du hältst dich exakt an das Format.' },
+      { role: 'user', content: `GLIEDERUNG fortsetzen für „${st.title}“.\n${cutEnd(bibleText(st.bible, true), 700)}\n\nBereits geschrieben:\n${cutStart(st.chapters.slice(0, done).map((c, i) => `Kapitel ${i + 1}: ${c.summary || cutEnd(c.text, 50)}`).join('\n'), 900)}\n${state.dir ? '\nWunsch des Lesers: ' + state.dir : ''}\n\nPlane die Kapitel ${done + 1} bis ${total}. Antworte nur so:\nKAPITEL ${done + 1}: <zwei bis drei Sätze>\n...\nKAPITEL ${total}: <Ende der Geschichte>` },
+    ];
+    const txt = await gen(msgs, { max_tokens: 900, temperature: 0.8 });
+    const out = [...txt.replace(/\*\*/g, '').matchAll(/KAPITEL\s*(\d+)\s*[:.\-–)]\s*([^\n]+)/gi)].map(m => m[2].trim());
+    if (!out.length) throw new Error('Kein brauchbarer Plan erhalten, bitte nochmal.');
+    st.outline = [...st.outline.slice(0, done), ...out];
+    st.chapters = st.chapters.slice(0, done);
+    await save(st);
+    showStatus('Neuer Plan für die restlichen Kapitel steht.');
+  });
+}
+
+function storyText(st) { return `${st.title}\n\n` + st.chapters.map((c, i) => c?.text ? `Kapitel ${i + 1}\n\n${c.text}` : '').filter(Boolean).join('\n\n\n'); }
+function download(text, name, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' })); a.download = name.replace(/[\\/:*?"<>|]/g, '_');
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+async function restore(file) {
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const list = Array.isArray(data.stories) ? data.stories : [];
+    for (const s of list) if (s && s.id && Array.isArray(s.outline) && Array.isArray(s.chapters) && s.bible) await DB.put(s);
+    await reload(); M.text = `${list.length} Geschichten wiederhergestellt.`;
+  } catch (e) { M.text = 'Datei nicht lesbar: ' + e.message; }
+  render(); $('#modelStatus') && ($('#modelStatus').textContent = M.text);
+}
+
+/* ---- kleine Dialoge (statt prompt/confirm) ---- */
+const dlg = $('#dlg'), dlgForm = $('#dlgForm');
+function confirmBox(msg) {
+  dlgForm.innerHTML = `<p>${esc(msg)}</p><div class="row"><button value="no" class="ghost">Abbrechen</button><button value="yes" class="pri">Ja</button></div>`;
+  dlg.showModal(); return new Promise(r => dlg.onclose = () => r(dlg.returnValue === 'yes'));
+}
+function ask(title, hint, goal, goalLabel) {
+  dlgForm.innerHTML = `<h3 style="margin-bottom:8px">${esc(title)}</h3>${goalLabel ? `<label for="dq-g">${esc(goalLabel)}</label><textarea id="dq-g">${esc(goal)}</textarea>` : ''}<label for="dq">${esc(hint)}</label><textarea id="dq"></textarea><div class="row" style="margin-top:12px"><button value="no" class="ghost">Abbrechen</button><button value="ok" class="pri">Los</button></div>`;
+  dlg.showModal();
+  return new Promise(r => dlg.onclose = () => r(dlg.returnValue === 'ok' ? { text: $('#dq').value.trim(), goal: goalLabel ? $('#dq-g').value.trim() : null } : null));
+}
+
+/* ================= Start ================= */
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+(async () => {
+  try { await reload(); } catch (e) { state.status = 'Speicher nicht verfügbar: ' + e.message; }
+  render();
+  if (!MOCK && navigator.gpu) {
+    try { M.lib = await import('./webllm.js'); if (await M.lib.hasModelInCache(settings.model)) { M.text = 'Modell ist auf dem Handy gespeichert, lädt beim ersten Schreiben automatisch.'; setPill(); } } catch {}
+  }
+})();
+}
+</script>
+</body>
+</html>

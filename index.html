@@ -79,6 +79,19 @@ dialog{background:var(--bg2);color:var(--ink);border:1px solid var(--line);borde
 dialog::backdrop{background:#000a}
 .hidden{display:none!important}
 .danger{color:#ffb4c2}
+@media(min-width:1000px){
+  main{max-width:1240px;padding:24px 32px}
+  header{padding-inline:max(32px,calc((100vw - 1240px) / 2 + 32px))}
+  .split{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+  .split .dock{position:sticky;top:84px;bottom:auto;margin-top:0;box-shadow:none}
+  .split .dock textarea,.split .dock textarea:focus{height:140px}
+  .split .dock .row>*{flex-basis:100%}
+  .reader{padding:48px 64px;font-size:19px}
+  .reader>section,.reader>h2,.reader>.goal{max-width:68ch;margin-inline:auto}
+  .lib{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+  .hero{padding:44px 40px}.hero h2{font-size:48px}.hero p{max-width:60ch}
+  #bib{columns:auto}
+}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--acc2)}
 </style>
 </head>
@@ -111,24 +124,37 @@ const DB = (() => {
 const SET_KEY = 'gw-settings';
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const SAFARI = IOS || (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent));
+const DESKTOP = !IOS && !/Android|Mobi/i.test(navigator.userAgent);
+const MAC = DESKTOP && /Macintosh|Mac OS X/.test(navigator.userAgent);
+const DEV = MAC ? 'Mac' : DESKTOP ? 'Computer' : 'Handy';
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const settings = Object.assign({ model: IOS ? 'gemma-2-2b-it-q4f16_1-MLC' : 'Qwen2.5-3B-Instruct-q4f16_1-MLC', ctx: 4096, temp: 0.85, store: SAFARI ? 'indexeddb' : 'cache', tooBig: [] }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch { return {}; } })());
+const settings = Object.assign({ model: IOS ? 'gemma-2-2b-it-q4f16_1-MLC' : DESKTOP ? 'Qwen3-4B-q4f16_1-MLC' : 'Qwen2.5-3B-Instruct-q4f16_1-MLC', ctx: DESKTOP ? 8192 : 4096, ram: 0, temp: 0.85, store: SAFARI ? 'indexeddb' : 'cache', tooBig: [] }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch { return {}; } })());
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch {} };
 try { navigator.storage?.persist?.(); } catch {}
 
 // Reihenfolge = Schreibqualität (beste zuerst). mb = Speicherbedarf beim Start.
 const MODELS = [
-  { id: 'Qwen3-4B-q4f16_1-MLC', mb: 3432, name: 'Qwen 3 · 4B', note: 'Beste Qualität, nur für Handys mit 8 GB+ Arbeitsspeicher. ca. 3,4 GB' },
-  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', mb: 2505, name: 'Qwen 2.5 · 3B', note: 'Gutes Deutsch. Für Android mit 8 GB oder neuere iPhones. ca. 2,5 GB' },
-  { id: 'gemma-2-2b-it-q4f16_1-MLC', mb: 1895, name: 'Gemma 2 · 2B', note: 'Empfohlen fürs iPhone. Schöne, flüssige Prosa. ca. 1,9 GB' },
-  { id: 'Llama-3.2-3B-Instruct-q4f16_1-MLC', mb: 2264, name: 'Llama 3.2 · 3B', note: 'Alternative, Deutsch etwas schwächer. ca. 2,3 GB' },
-  { id: 'Qwen3-1.7B-q4f16_1-MLC', mb: 2037, name: 'Qwen 3 · 1.7B', note: 'Schnell, ordentliches Deutsch. ca. 2 GB' },
-  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', mb: 1630, name: 'Qwen 2.5 · 1.5B', note: 'Für wenig Speicher, einfacherer Stil. ca. 1,6 GB' },
-  { id: 'Llama-3.2-1B-Instruct-q4f16_1-MLC', mb: 879, name: 'Llama 3.2 · 1B', note: 'Sehr klein, Geschichten eher schlicht. ca. 0,9 GB' },
-  { id: 'gemma3-1b-it-q4f16_1-MLC', mb: 711, name: 'Gemma 3 · 1B (Test)', note: 'Winzig, nur zum Ausprobieren, ob das Laden grundsätzlich klappt. ca. 0,7 GB' },
+  { id: 'Qwen3-8B-q4f16_1-MLC', mb: 5696, ctx: 16384, desk: true, name: 'Qwen 3 · 8B', note: 'Mac mit 16 GB+: sehr gute, ausführliche Geschichten und langes Gedächtnis. ca. 5,7 GB' },
+  { id: 'gemma-2-9b-it-q4f16_1-MLC', mb: 6422, ctx: 4096, desk: true, name: 'Gemma 2 · 9B', note: 'Mac mit 16 GB+: die schönste deutsche Sprache, aber kürzeres Gedächtnis. ca. 6,4 GB' },
+  { id: 'Qwen2.5-7B-Instruct-q4f16_1-MLC', mb: 5107, ctx: 16384, desk: true, name: 'Qwen 2.5 · 7B', note: 'Mac mit 16 GB+: Alternative zu Qwen 3 · 8B. ca. 5,1 GB' },
+  { id: 'Qwen3-4B-q4f16_1-MLC', mb: 3432, ctx: 16384, name: 'Qwen 3 · 4B', note: DESKTOP ? 'Mac mit 8 GB: gute Qualität. ca. 3,4 GB' : 'Beste Qualität, nur für Handys mit 8 GB+ Arbeitsspeicher. ca. 3,4 GB' },
+  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', mb: 2505, ctx: 16384, name: 'Qwen 2.5 · 3B', note: 'Gutes Deutsch. Für Android mit 8 GB oder neuere iPhones. ca. 2,5 GB' },
+  { id: 'gemma-2-2b-it-q4f16_1-MLC', mb: 1895, ctx: 4096, name: 'Gemma 2 · 2B', note: 'Empfohlen fürs iPhone. Schöne, flüssige Prosa. ca. 1,9 GB' },
+  { id: 'Llama-3.2-3B-Instruct-q4f16_1-MLC', mb: 2264, ctx: 16384, name: 'Llama 3.2 · 3B', note: 'Alternative, Deutsch etwas schwächer. ca. 2,3 GB' },
+  { id: 'Qwen3-1.7B-q4f16_1-MLC', mb: 2037, ctx: 16384, name: 'Qwen 3 · 1.7B', note: 'Schnell, ordentliches Deutsch. ca. 2 GB' },
+  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', mb: 1630, ctx: 16384, name: 'Qwen 2.5 · 1.5B', note: 'Für wenig Speicher, einfacherer Stil. ca. 1,6 GB' },
+  { id: 'Llama-3.2-1B-Instruct-q4f16_1-MLC', mb: 879, ctx: 8192, name: 'Llama 3.2 · 1B', note: 'Sehr klein, Geschichten eher schlicht. ca. 0,9 GB' },
+  { id: 'gemma3-1b-it-q4f16_1-MLC', mb: 711, ctx: 4096, name: 'Gemma 3 · 1B (Test)', note: 'Winzig, nur zum Ausprobieren, ob das Laden grundsätzlich klappt. ca. 0,7 GB' },
 ];
+const RAM = [
+  { gb: 8, name: '8 GB', model: 'Qwen3-4B-q4f16_1-MLC', ctx: 8192 },
+  { gb: 16, name: '16 GB', model: 'Qwen3-8B-q4f16_1-MLC', ctx: 8192 },
+  { gb: 24, name: '24 GB oder mehr', model: 'Qwen3-8B-q4f16_1-MLC', ctx: 16384 },
+];
+const ctxNow = () => Math.min(settings.ctx, MODELS.find(m => m.id === settings.model)?.ctx || 4096);
+const outTok = () => ctxNow() >= 8192 ? 1600 : 1100;
 const mbOf = id => MODELS.find(m => m.id === id)?.mb || 9999;
-const suggestAfter = id => MODELS.find(m => m.mb < mbOf(id) - 250 && !settings.tooBig.includes(m.id));
+const suggestAfter = id => MODELS.find(m => m.mb < mbOf(id) - 250 && !settings.tooBig.includes(m.id) && (DESKTOP || !m.desk));
 
 const OPT = {
   genre: ['Fantasy', 'Science-Fiction', 'Krimi', 'Thriller', 'Abenteuer', 'Romanze', 'Horror', 'Mystery', 'Märchen', 'Historisch', 'Humor', 'Drama', 'Dystopie', 'Kindergeschichte', 'Slice of Life'],
@@ -145,6 +171,7 @@ const LENGTHS = [
   { v: 2, name: 'Mittel', words: 1200 },
   { v: 3, name: 'Lang', words: 1900 },
   { v: 4, name: 'Sehr lang', words: 2600 },
+  { v: 5, name: 'Episch', words: 3800 },
 ];
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -185,7 +212,7 @@ async function loadModel() {
         M.engine = await M.lib.CreateMLCEngine(settings.model, {
           appConfig: appConfig(),
           initProgressCallback: r => { M.progress = r.progress || 0; M.text = stage = r.text || ''; setPill(); },
-        }, { context_window_size: settings.ctx });
+        }, { context_window_size: ctxNow() });
         break;
       } catch (e) {
         M.engine = null;
@@ -198,13 +225,13 @@ async function loadModel() {
         await new Promise(r => setTimeout(r, 2500 * attempt));
       }
     }
-    M.id = settings.model; M.text = 'Bereit. Das Modell liegt jetzt auf deinem Handy und funktioniert ab sofort auch offline.';
+    M.id = settings.model; M.text = 'Bereit. Das Modell liegt jetzt auf deinem ' + DEV + ' und funktioniert ab sofort auch offline.';
   } finally { try { localStorage.removeItem('gw-loading'); } catch {} M.loading = false; if (!job.running) holdAwake(false); setPill(); }
   return M.engine;
 }
 
 async function diagnose() {
-  const L = [`Gerät: ${navigator.userAgent}`, `Als App geöffnet: ${STANDALONE ? 'ja' : 'nein'}`, `Modell: ${settings.model}`, `Speicherweg: ${settings.store}`, `Gedächtnis: ${settings.ctx}`];
+  const L = [`Gerät: ${navigator.userAgent}`, `Als App geöffnet: ${STANDALONE ? 'ja' : 'nein'}`, `Modell: ${settings.model}`, `Speicherweg: ${settings.store}`, `Gedächtnis: ${ctxNow()}`];
   try { const est = await navigator.storage.estimate(); L.push(`Speicher: belegt ${(est.usage / 1e9).toFixed(2)} GB von max. ${(est.quota / 1e9).toFixed(1)} GB`); } catch { L.push('Speicher: unbekannt'); }
   try { L.push(`Dauerhafter Speicher: ${await navigator.storage.persisted() ? 'ja' : 'nein'}`); } catch {}
   if (!navigator.gpu) L.push('WebGPU: NICHT vorhanden');
@@ -319,7 +346,7 @@ function parsePlan(txt, st) {
 }
 
 function chapterMessages(st, idx, part, parts, sofar, direction) {
-  const budget = settings.ctx - 1100;               // Platz für Ausgabe lassen
+  const budget = ctxNow() - outTok() - 150;          // Platz für Ausgabe lassen
   const lenWords = LENGTHS.find(l => l.v === st.length)?.words || 1200;
   const partWords = Math.round(lenWords / parts);
   const bible = bibleText(st.bible, true);
@@ -334,7 +361,7 @@ function chapterMessages(st, idx, part, parts, sofar, direction) {
   else tail += `\n\nSchreibe direkt dort weiter, wo der bisherige Text des Kapitels aufhört (ohne ihn zu wiederholen), etwa ${partWords} Wörter. ${part === parts - 1 ? 'Führe das Kapitel zu einem stimmigen Ende, gern mit einem Spannungsmoment, das neugierig auf das nächste Kapitel macht.' : 'Erzähle die nächsten Szenen ausführlich, das Kapitel ist danach noch nicht zu Ende.'}`;
   tail += '\nNur der Erzähltext, ohne Überschrift.';
   let left = budget - tok(SYS) - tok(head) - tok(tail);
-  const tailTok = Math.min(700, Math.max(250, Math.floor(left * 0.45)));
+  const tailTok = Math.min(ctxNow() >= 8192 ? 1800 : 700, Math.max(250, Math.floor(left * 0.45)));
   left -= tailTok;
   let outlineTxt = tok(outline) < left * 0.4 ? outline : '';
   left -= tok(outlineTxt);
@@ -350,7 +377,7 @@ function chapterMessages(st, idx, part, parts, sofar, direction) {
 
 const summaryMessages = (st, text) => [
   { role: 'system', content: 'Du fasst Geschichten präzise auf Deutsch zusammen.' },
-  { role: 'user', content: `ZUSAMMENFASSUNG: Fasse dieses Kapitel der Geschichte „${st.title}“ in 3 bis 5 Sätzen zusammen. Nenne die wichtigsten Ereignisse, Namen, Orte, offene Fragen und wie das Kapitel endet. Nur die Zusammenfassung.\n\n${cutStart(text, settings.ctx - 900)}` },
+  { role: 'user', content: `ZUSAMMENFASSUNG: Fasse dieses Kapitel der Geschichte „${st.title}“ in 3 bis 5 Sätzen zusammen. Nenne die wichtigsten Ereignisse, Namen, Orte, offene Fragen und wie das Kapitel endet. Nur die Zusammenfassung.\n\n${cutStart(text, ctxNow() - 900)}` },
 ];
 
 const nextGoalMessages = (st, direction) => [
@@ -398,7 +425,7 @@ async function writeChapter(st, idx, direction = '', mode = 'new') {
     showStatus(`Schreibe Kapitel ${idx + 1}${end - start > 1 ? `, Teil ${p - start + 1}/${end - start}` : ''} …`);
     const msgs = chapterMessages(st, idx, p, mode === 'extend' ? 3 : parts, text, direction);
     const base = text;
-    const piece = await gen(msgs, { max_tokens: 1100, onText: t => { ch.text = joinText(base, t); state.live = idx; paintLive(ch); } });
+    const piece = await gen(msgs, { max_tokens: outTok(), onText: t => { ch.text = joinText(base, t); state.live = idx; paintLive(ch); } });
     text = joinText(base, piece);
     ch.text = text; await save(st);
   }
@@ -431,15 +458,22 @@ function crashBanner() {
   if (!state.crash) return '';
   const name = MODELS.find(m => m.id === state.crash)?.name || state.crash;
   const sug = suggestAfter(state.crash);
-  return `<div class="card" style="border-color:var(--acc)"><h3>Das Modell war zu groß für dieses Handy</h3>
-  <p>Beim Starten von <b>${esc(name)}</b> wurde die App beendet. Das passiert, wenn iOS der Seite nicht genug Arbeitsspeicher gibt.</p>
+  return `<div class="card" style="border-color:var(--acc)"><h3>Das Modell war zu groß für ${DESKTOP ? 'diesen ' + DEV : 'dieses Handy'}</h3>
+  <p>Beim Starten von <b>${esc(name)}</b> wurde die App beendet. Das passiert, wenn das System der Seite nicht genug Arbeitsspeicher gibt.</p>
   ${sug ? `<p>Empfehlung: <b>${esc(sug.name)}</b> (${esc(sug.note)}).</p><div class="row"><button class="pri" data-usesug="${esc(sug.id)}">${esc(sug.name)} laden</button><button class="ghost" data-dismiss>Später</button></div>
-  <p class="mute">Dabei werden die Dateien von ${esc(name)} gelöscht, um Platz freizugeben.</p>` : '<p>Leider passt kein kleineres Modell mehr. Schließe alle anderen Apps und starte das iPhone neu, dann nochmal versuchen.</p>'}</div>`;
+  <p class="mute">Dabei werden die Dateien von ${esc(name)} gelöscht, um Platz freizugeben.</p>` : '<p>Leider passt kein kleineres Modell mehr. Schließe alle anderen Apps und starte das Gerät neu, dann nochmal versuchen.</p>'}</div>`;
+}
+
+function ramCard(always) {
+  if (!DESKTOP || (settings.ram && !always)) return '';
+  return `<div class="card"><h3>Wie viel Arbeitsspeicher hat dein ${DEV}?</h3>
+  <p class="mute">${MAC ? 'Steht im Apple-Menü oben links unter „Über diesen Mac“ bei „Speicher“.' : 'Steht in den Systeminformationen.'} Danach wählt die App das passende Modell und Gedächtnis.</p>
+  <div class="row">${RAM.map(r => `<button data-ram="${r.gb}" class="${settings.ram === r.gb ? 'pri' : ''}">${r.name}</button>`).join('')}</div></div>`;
 }
 
 function viewLib() {
   const items = state.stories.map(s => `<button class="item" data-open="${esc(s.id)}"><b>${esc(s.title || 'Unbenannt')}</b><span class="mute">${s.chapters.filter(c => c.text).length}/${s.outline.length} Kapitel · ${s.chapters.reduce((n, c) => n + words(c.text), 0).toLocaleString('de-DE')} Wörter · ${new Date(s.updated).toLocaleDateString('de-DE')}</span></button>`).join('');
-  return crashBanner() + `<section class="hero"><h2>Deine Geschichten.<br>Nur auf deinem Handy.</h2>
+  return crashBanner() + ramCard() + `<section class="hero"><h2>Deine Geschichten.<br>Nur auf deinem ${DEV}.</h2>
   <p>Beschreibe eine Idee oder setze sie aus Figuren, Eigenschaften und Zutaten zusammen. Ein Sprachmodell auf diesem Gerät schreibt sie Kapitel für Kapitel, und du kannst jederzeit eingreifen.</p>
   <div class="row"><button class="pri" data-go="new">Neue Geschichte</button><button data-go="settings">Modell & Einstellungen</button></div></section>
   ${items ? `<h3 style="margin:6px 0 10px">Bibliothek</h3><div class="lib">${items}</div>` : `<p class="mute">Noch keine Geschichten. Tipp: Lade zuerst unter „Modell & Einstellungen“ ein Modell (einmalig, am besten im WLAN).</p>`}`;
@@ -506,17 +540,17 @@ function viewStory() {
     <div class="row"><button type="button" data-addol>+ Kapitel anhängen</button><button type="button" data-replan ${job.running ? 'disabled' : ''}>Ungeschriebene Kapitel neu planen</button></div></div>`;
   if (state.tab === 'bible') body = `<div class="card"><p class="mute">Änderungen gelten ab dem nächsten Kapitel, das geschrieben wird.</p>${builderForm(st.bible, true)}
     <label for="b-rules">Dauerhafte Vorgaben für alle weiteren Kapitel</label><textarea id="b-rules" data-b="rules" placeholder="z. B. Lena darf nicht sterben. Mehr Humor. Schreibe im Präsens.">${esc(st.bible.rules)}</textarea></div>
-    <div class="card"><h3>Teilen & Sichern</h3><p class="mute">Kopiert den Text in die Zwischenablage oder speichert eine Datei auf dem Handy.</p>
+    <div class="card"><h3>Teilen & Sichern</h3><p class="mute">Kopiert den Text in die Zwischenablage oder speichert eine Datei auf dem ${DEV}.</p>
     <div class="row"><button data-copy>Text kopieren</button><button data-export-txt>Als Textdatei</button><button class="danger" data-delstory>Geschichte löschen</button></div></div>`;
   const next = st.chapters.findIndex(c => !c?.text);
   const nextIdx = next === -1 ? st.chapters.length : next;
   const dock = `<div class="dock">
-    <label for="dir" style="margin-top:0">Regie für das nächste Kapitel (optional)</label>
+    <label for="dir" style="margin-top:0">Regie für das nächste Kapitel (optional)${DESKTOP ? ' · ⌘↩ schreibt los, Esc hält an' : ''}</label>
     <textarea id="dir" placeholder="z. B. Ein Fremder taucht auf. Mehr Dialog zwischen Mara und Ilian.">${esc(state.dir || '')}</textarea>
     <div class="row" style="margin-top:8px">
     ${job.running ? `<button class="pri" data-stop>■ Anhalten</button>` : `<button class="pri" data-next>Kapitel ${nextIdx + 1} schreiben</button><button data-all ${nextIdx >= st.outline.length ? 'disabled' : ''}>Alle restlichen schreiben</button>`}
     </div><p class="status" id="status" aria-live="polite">${esc(state.status)}</p></div>`;
-  return tabs + body + dock;
+  return tabs + `<div class="split"><div>${body}</div>${dock}</div>`;
 }
 
 function paras(t) { return esc(t).split(/\n{2,}|\n/).filter(x => x.trim()).map(p => `<p>${p}</p>`).join(''); }
@@ -548,17 +582,19 @@ function paintLive(ch) {
 
 function viewSettings() {
   return `<nav class="tabs"><button data-go="lib" class="ghost" style="flex:0 0 auto">← Zurück</button></nav>
-  ${crashBanner()}<div class="card"><h3>Sprachmodell auf diesem Handy</h3>
-  <p class="mute">Das Modell wird einmalig heruntergeladen (am besten im WLAN) und danach im Browser-Speicher des Handys aufbewahrt. Geschrieben wird komplett auf dem Gerät, deine Geschichten verlassen es nie.</p>
-  ${MODELS.map(m => `<button class="model ${settings.model === m.id ? 'on' : ''}" data-model="${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(m.note)}</small>${settings.tooBig.includes(m.id) ? '<small class="danger">Auf diesem Handy beim Start abgestürzt</small>' : ''}</button>`).join('')}
-  <div class="row" style="margin-top:6px"><button class="pri" data-load ${M.loading ? 'disabled' : ''}>${M.engine && M.id === settings.model ? 'Geladen ✓' : 'Modell laden'}</button><button data-delmodel>Modell vom Handy löschen</button></div>
+  ${crashBanner()}${ramCard(true)}<div class="card"><h3>Sprachmodell auf diesem ${DEV}</h3>
+  <p class="mute">Das Modell wird einmalig heruntergeladen (am besten im WLAN) und danach im Browser-Speicher deines ${DEV}s aufbewahrt. Geschrieben wird komplett auf dem Gerät, deine Geschichten verlassen es nie.</p>
+  ${MODELS.filter(m => DESKTOP || !m.desk || m.id === settings.model).map(m => `<button class="model ${settings.model === m.id ? 'on' : ''}" data-model="${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(m.note)}</small>${settings.tooBig.includes(m.id) ? `<small class="danger">Auf diesem ${DEV} beim Start abgestürzt</small>` : ''}</button>`).join('')}
+  <div class="row" style="margin-top:6px"><button class="pri" data-load ${M.loading ? 'disabled' : ''}>${M.engine && M.id === settings.model ? 'Geladen ✓' : 'Modell laden'}</button><button data-delmodel>Modell vom ${DEV} löschen</button></div>
   <div class="bar"><i id="modelBar"></i></div><p class="status" id="modelStatus">${esc(M.text)}</p>
+  ${DESKTOP && !STANDALONE ? `<p class="mute">Tipp: Als eigenes Programm im Dock: ${MAC ? 'in Safari „Ablage → Zum Dock hinzufügen“, in Chrome das Installieren-Symbol rechts in der Adressleiste.' : 'in Chrome oder Edge das Installieren-Symbol in der Adressleiste.'} Lade das Modell danach im installierten Programm.</p>` : ''}
   ${IOS && !STANDALONE ? '<p class="danger">Wichtig auf dem iPhone: Lege die App zuerst auf den Home-Bildschirm (Teilen → „Zum Home-Bildschirm“), öffne sie über das Symbol und lade erst dann das Modell. Safari und die Home-Bildschirm-App haben getrennte Speicher, sonst lädst du alles doppelt.</p>' : ''}
   ${navigator.gpu || MOCK ? '' : '<p class="danger">Dieser Browser bietet kein WebGPU an. Nötig ist Safari auf iOS 26 oder neuer, bzw. ein aktuelles Chrome auf Android.</p>'}
   </div>
   <div class="card"><h3>Schreibstil</h3>
   <label for="s-temp">Kreativität: ${settings.temp.toFixed(2)}</label><input id="s-temp" type="range" min="0.4" max="1.2" step="0.05" value="${settings.temp}">
-  <label for="s-ctx">Gedächtnis (Kontext)</label><select id="s-ctx"><option value="4096" ${settings.ctx == 4096 ? 'selected' : ''}>Normal (4096 Tokens), spart Speicher</option><option value="8192" ${settings.ctx == 8192 ? 'selected' : ''}>Groß (8192 Tokens), merkt sich mehr, braucht mehr Speicher</option></select>
+  <label for="s-ctx">Gedächtnis (Kontext)</label><select id="s-ctx">${[[4096, 'Normal (4096 Tokens), spart Speicher'], [8192, 'Groß (8192 Tokens), merkt sich mehr'], [16384, 'Sehr groß (16384 Tokens), für Macs mit 24 GB+']].filter(([v]) => DESKTOP || v < 16384).map(([v, n]) => `<option value="${v}" ${settings.ctx == v ? 'selected' : ''}>${n}</option>`).join('')}</select>
+  ${ctxNow() < settings.ctx ? `<p class="mute">Das gewählte Modell kann höchstens ${ctxNow()} Tokens, daran hält sich die App automatisch.</p>` : ''}
   <p class="mute">Nach einer Änderung des Gedächtnisses das Modell neu laden.</p></div>
   <div class="card"><h3>Hilfe bei Ladeproblemen</h3>
   <label for="s-store">Speicherweg für das Modell</label><select id="s-store">${[['indexeddb', 'IndexedDB (empfohlen fürs iPhone)'], ['cache', 'Cache-Speicher (Standard bei Chrome)'], ['opfs', 'Dateisystem (OPFS), falls beides nicht klappt']].map(([v, n]) => `<option value="${v}" ${settings.store === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -566,7 +602,7 @@ function viewSettings() {
   <div class="row"><button data-diag>Diagnose anzeigen</button><button data-diagcopy>Diagnose kopieren</button></div>
   <pre id="diag" class="mute" style="white-space:pre-wrap;font-size:13px;margin:10px 0 0">${esc(state.diag || '')}</pre>
   <p class="mute">Die Diagnose enthält nur technische Angaben zu Gerät und Browser, keine Geschichten.</p></div>
-  <div class="card"><h3>Sicherung</h3><p class="mute">Alle Geschichten als eine Datei sichern oder wiederherstellen. Die Datei bleibt auf deinem Handy.</p>
+  <div class="card"><h3>Sicherung</h3><p class="mute">Alle Geschichten als eine Datei sichern oder wiederherstellen. Die Datei bleibt auf deinem ${DEV}.</p>
   <div class="row"><button data-backup>Sicherung speichern</button><label class="hidden" for="imp">Datei</label><input id="imp" type="file" accept=".json,application/json" class="hidden"><button data-restore>Sicherung laden</button></div></div>
   <details class="card"><summary>Datenschutz: so funktioniert es</summary><p class="mute">Die App besteht nur aus Dateien, die im Browser laufen. Es gibt keinen Server, kein Konto und keine Statistik. Eine Sicherheitsregel im Code erlaubt Netzwerkzugriffe ausschließlich zum Herunterladen der Modelldateien (huggingface.co, raw.githubusercontent.com). Text kann also gar nicht woanders hin geschickt werden. Gespeichert wird alles in der IndexedDB dieses Browsers.</p></details>`;
 }
@@ -576,7 +612,10 @@ function bind(app) {
   app.onclick = onClick;
   app.oninput = onInput;
   app.onchange = onInput;
-  app.onkeydown = e => { if (e.key === 'Enter' && e.target.matches('[data-addtrait]')) { e.preventDefault(); addTrait(e.target); } };
+  app.onkeydown = e => {
+    if (e.key === 'Enter' && e.target.matches('[data-addtrait]')) { e.preventDefault(); addTrait(e.target); }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.id === 'dir') { e.preventDefault(); $('[data-next]')?.click(); }
+  };
 }
 const curBible = () => (state.view === 'new' ? state.draft : state.cur).bible;
 const curStory = () => state.view === 'new' ? state.draft : state.cur;
@@ -656,6 +695,7 @@ async function onClick(e) {
   if ('delstory' in d) { if (!(await confirmBox(`„${state.cur.title}“ endgültig löschen?`))) return; await DB.del(state.cur.id); await reload(); return go('lib'); }
   if (d.model) { settings.model = d.model; saveSettings(); return render(); }
   if ('load' in d) { try { const p = loadModel(); render(); await p; } catch (err) { M.text = '⚠ ' + err.message; state.diag = await diagnose(); } return render(); }
+  if (d.ram) { const r = RAM.find(x => x.gb === +d.ram); settings.ram = r.gb; settings.model = r.model; settings.ctx = r.ctx; saveSettings(); M.id = null; M.text = `Für ${r.name}: ${MODELS.find(m => m.id === r.model).name}, Gedächtnis ${r.ctx} Tokens. Tippe auf „Modell laden“.`; return go('settings'); }
   if ('dismiss' in d) { state.crash = null; return render(); }
   if (d.usesug) {
     const old = state.crash; state.crash = null; settings.model = d.usesug; saveSettings(); state.view = 'settings';
@@ -666,11 +706,12 @@ async function onClick(e) {
   }
   if ('diag' in d) { state.diag = await diagnose(); return keepScroll(render); }
   if ('diagcopy' in d) { const t = state.diag || await diagnose(); state.diag = t; try { await navigator.clipboard.writeText(t); M.text = 'Diagnose kopiert.'; } catch { M.text = 'Kopieren nicht möglich, bitte Text markieren.'; } return keepScroll(render); }
-  if ('delmodel' in d) { if (!(await confirmBox('Die Dateien des gewählten Modells vom Handy löschen? (Geschichten bleiben erhalten)'))) return; try { M.lib ??= await import('./webllm.js'); if (M.id === settings.model) { await M.engine?.unload?.(); M.engine = null; M.id = null; } await M.lib.deleteModelAllInfoInCache(settings.model, appConfig()); M.text = 'Modell gelöscht.'; } catch (err) { M.text = 'Fehler: ' + err.message; } return render(); }
+  if ('delmodel' in d) { if (!(await confirmBox(`Die Dateien des gewählten Modells vom ${DEV} löschen? (Geschichten bleiben erhalten)`))) return; try { M.lib ??= await import('./webllm.js'); if (M.id === settings.model) { await M.engine?.unload?.(); M.engine = null; M.id = null; } await M.lib.deleteModelAllInfoInCache(settings.model, appConfig()); M.text = 'Modell gelöscht.'; } catch (err) { M.text = 'Fehler: ' + err.message; } return render(); }
   if ('backup' in d) return download(JSON.stringify({ app: 'geschichtenwerk', v: 1, stories: state.stories }, null, 1), 'geschichtenwerk-sicherung.json', 'application/json');
   if ('restore' in d) return $('#imp').click();
 }
 $('#pill').onclick = () => go('settings');
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && job.running) $('[data-stop]')?.click(); });
 
 async function createStory() {
   const d = state.draft;
@@ -749,7 +790,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   try { await reload(); } catch (e) { state.status = 'Speicher nicht verfügbar: ' + e.message; }
   render();
   if (!MOCK && navigator.gpu) {
-    try { M.lib = await import('./webllm.js'); if (await M.lib.hasModelInCache(settings.model, appConfig())) { M.text = 'Modell ist auf dem Handy gespeichert, lädt beim ersten Schreiben automatisch.'; setPill(); } } catch {}
+    try { M.lib = await import('./webllm.js'); if (await M.lib.hasModelInCache(settings.model, appConfig())) { M.text = `Modell ist auf dem ${DEV} gespeichert, lädt beim ersten Schreiben automatisch.`; setPill(); } } catch {}
   }
 })();
 }

@@ -112,19 +112,23 @@ const SET_KEY = 'gw-settings';
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const SAFARI = IOS || (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent));
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const settings = Object.assign({ model: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', ctx: 4096, temp: 0.85, store: SAFARI ? 'indexeddb' : 'cache' }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch { return {}; } })());
+const settings = Object.assign({ model: IOS ? 'gemma-2-2b-it-q4f16_1-MLC' : 'Qwen2.5-3B-Instruct-q4f16_1-MLC', ctx: 4096, temp: 0.85, store: SAFARI ? 'indexeddb' : 'cache', tooBig: [] }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch { return {}; } })());
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch {} };
 try { navigator.storage?.persist?.(); } catch {}
 
+// Reihenfolge = Schreibqualität (beste zuerst). mb = Speicherbedarf beim Start.
 const MODELS = [
-  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', name: 'Qwen 2.5 · 3B', note: 'Empfohlen. Gutes Deutsch, ausgewogen. ca. 2,5 GB Speicher' },
-  { id: 'gemma-2-2b-it-q4f16_1-MLC', name: 'Gemma 2 · 2B', note: 'Schöne, flüssige Prosa. ca. 1,9 GB' },
-  { id: 'Qwen3-4B-q4f16_1-MLC', name: 'Qwen 3 · 4B', note: 'Beste Qualität, braucht ein neueres Handy. ca. 3,4 GB' },
-  { id: 'Qwen3-1.7B-q4f16_1-MLC', name: 'Qwen 3 · 1.7B', note: 'Schnell, für ältere Handys. ca. 2 GB' },
-  { id: 'Llama-3.2-3B-Instruct-q4f16_1-MLC', name: 'Llama 3.2 · 3B', note: 'Alternative, Deutsch etwas schwächer. ca. 2,3 GB' },
-  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', name: 'Qwen 2.5 · 1.5B', note: 'Notlösung für wenig Speicher. ca. 1,6 GB' },
-  { id: 'gemma3-1b-it-q4f16_1-MLC', name: 'Gemma 3 · 1B (Test)', note: 'Winzig, nur zum Ausprobieren, ob das Laden grundsätzlich klappt. ca. 0,7 GB' },
+  { id: 'Qwen3-4B-q4f16_1-MLC', mb: 3432, name: 'Qwen 3 · 4B', note: 'Beste Qualität, nur für Handys mit 8 GB+ Arbeitsspeicher. ca. 3,4 GB' },
+  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', mb: 2505, name: 'Qwen 2.5 · 3B', note: 'Gutes Deutsch. Für Android mit 8 GB oder neuere iPhones. ca. 2,5 GB' },
+  { id: 'gemma-2-2b-it-q4f16_1-MLC', mb: 1895, name: 'Gemma 2 · 2B', note: 'Empfohlen fürs iPhone. Schöne, flüssige Prosa. ca. 1,9 GB' },
+  { id: 'Llama-3.2-3B-Instruct-q4f16_1-MLC', mb: 2264, name: 'Llama 3.2 · 3B', note: 'Alternative, Deutsch etwas schwächer. ca. 2,3 GB' },
+  { id: 'Qwen3-1.7B-q4f16_1-MLC', mb: 2037, name: 'Qwen 3 · 1.7B', note: 'Schnell, ordentliches Deutsch. ca. 2 GB' },
+  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', mb: 1630, name: 'Qwen 2.5 · 1.5B', note: 'Für wenig Speicher, einfacherer Stil. ca. 1,6 GB' },
+  { id: 'Llama-3.2-1B-Instruct-q4f16_1-MLC', mb: 879, name: 'Llama 3.2 · 1B', note: 'Sehr klein, Geschichten eher schlicht. ca. 0,9 GB' },
+  { id: 'gemma3-1b-it-q4f16_1-MLC', mb: 711, name: 'Gemma 3 · 1B (Test)', note: 'Winzig, nur zum Ausprobieren, ob das Laden grundsätzlich klappt. ca. 0,7 GB' },
 ];
+const mbOf = id => MODELS.find(m => m.id === id)?.mb || 9999;
+const suggestAfter = id => MODELS.find(m => m.mb < mbOf(id) - 250 && !settings.tooBig.includes(m.id));
 
 const OPT = {
   genre: ['Fantasy', 'Science-Fiction', 'Krimi', 'Thriller', 'Abenteuer', 'Romanze', 'Horror', 'Mystery', 'Märchen', 'Historisch', 'Humor', 'Drama', 'Dystopie', 'Kindergeschichte', 'Slice of Life'],
@@ -174,6 +178,7 @@ async function loadModel() {
   try {
     M.lib ??= await import('./webllm.js');
     if (M.engine) { try { await M.engine.unload(); } catch {} M.engine = null; }
+    try { localStorage.setItem('gw-loading', settings.model); } catch {}
     for (let attempt = 1; ; attempt++) {
       let stage = '';
       try {
@@ -194,7 +199,7 @@ async function loadModel() {
       }
     }
     M.id = settings.model; M.text = 'Bereit. Das Modell liegt jetzt auf deinem Handy und funktioniert ab sofort auch offline.';
-  } finally { M.loading = false; if (!job.running) holdAwake(false); setPill(); }
+  } finally { try { localStorage.removeItem('gw-loading'); } catch {} M.loading = false; if (!job.running) holdAwake(false); setPill(); }
   return M.engine;
 }
 
@@ -422,9 +427,19 @@ function render() {
   setPill();
 }
 
+function crashBanner() {
+  if (!state.crash) return '';
+  const name = MODELS.find(m => m.id === state.crash)?.name || state.crash;
+  const sug = suggestAfter(state.crash);
+  return `<div class="card" style="border-color:var(--acc)"><h3>Das Modell war zu groß für dieses Handy</h3>
+  <p>Beim Starten von <b>${esc(name)}</b> wurde die App beendet. Das passiert, wenn iOS der Seite nicht genug Arbeitsspeicher gibt.</p>
+  ${sug ? `<p>Empfehlung: <b>${esc(sug.name)}</b> (${esc(sug.note)}).</p><div class="row"><button class="pri" data-usesug="${esc(sug.id)}">${esc(sug.name)} laden</button><button class="ghost" data-dismiss>Später</button></div>
+  <p class="mute">Dabei werden die Dateien von ${esc(name)} gelöscht, um Platz freizugeben.</p>` : '<p>Leider passt kein kleineres Modell mehr. Schließe alle anderen Apps und starte das iPhone neu, dann nochmal versuchen.</p>'}</div>`;
+}
+
 function viewLib() {
   const items = state.stories.map(s => `<button class="item" data-open="${esc(s.id)}"><b>${esc(s.title || 'Unbenannt')}</b><span class="mute">${s.chapters.filter(c => c.text).length}/${s.outline.length} Kapitel · ${s.chapters.reduce((n, c) => n + words(c.text), 0).toLocaleString('de-DE')} Wörter · ${new Date(s.updated).toLocaleDateString('de-DE')}</span></button>`).join('');
-  return `<section class="hero"><h2>Deine Geschichten.<br>Nur auf deinem Handy.</h2>
+  return crashBanner() + `<section class="hero"><h2>Deine Geschichten.<br>Nur auf deinem Handy.</h2>
   <p>Beschreibe eine Idee oder setze sie aus Figuren, Eigenschaften und Zutaten zusammen. Ein Sprachmodell auf diesem Gerät schreibt sie Kapitel für Kapitel, und du kannst jederzeit eingreifen.</p>
   <div class="row"><button class="pri" data-go="new">Neue Geschichte</button><button data-go="settings">Modell & Einstellungen</button></div></section>
   ${items ? `<h3 style="margin:6px 0 10px">Bibliothek</h3><div class="lib">${items}</div>` : `<p class="mute">Noch keine Geschichten. Tipp: Lade zuerst unter „Modell & Einstellungen“ ein Modell (einmalig, am besten im WLAN).</p>`}`;
@@ -533,9 +548,9 @@ function paintLive(ch) {
 
 function viewSettings() {
   return `<nav class="tabs"><button data-go="lib" class="ghost" style="flex:0 0 auto">← Zurück</button></nav>
-  <div class="card"><h3>Sprachmodell auf diesem Handy</h3>
+  ${crashBanner()}<div class="card"><h3>Sprachmodell auf diesem Handy</h3>
   <p class="mute">Das Modell wird einmalig heruntergeladen (am besten im WLAN) und danach im Browser-Speicher des Handys aufbewahrt. Geschrieben wird komplett auf dem Gerät, deine Geschichten verlassen es nie.</p>
-  ${MODELS.map(m => `<button class="model ${settings.model === m.id ? 'on' : ''}" data-model="${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(m.note)}</small></button>`).join('')}
+  ${MODELS.map(m => `<button class="model ${settings.model === m.id ? 'on' : ''}" data-model="${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(m.note)}</small>${settings.tooBig.includes(m.id) ? '<small class="danger">Auf diesem Handy beim Start abgestürzt</small>' : ''}</button>`).join('')}
   <div class="row" style="margin-top:6px"><button class="pri" data-load ${M.loading ? 'disabled' : ''}>${M.engine && M.id === settings.model ? 'Geladen ✓' : 'Modell laden'}</button><button data-delmodel>Modell vom Handy löschen</button></div>
   <div class="bar"><i id="modelBar"></i></div><p class="status" id="modelStatus">${esc(M.text)}</p>
   ${IOS && !STANDALONE ? '<p class="danger">Wichtig auf dem iPhone: Lege die App zuerst auf den Home-Bildschirm (Teilen → „Zum Home-Bildschirm“), öffne sie über das Symbol und lade erst dann das Modell. Safari und die Home-Bildschirm-App haben getrennte Speicher, sonst lädst du alles doppelt.</p>' : ''}
@@ -641,6 +656,14 @@ async function onClick(e) {
   if ('delstory' in d) { if (!(await confirmBox(`„${state.cur.title}“ endgültig löschen?`))) return; await DB.del(state.cur.id); await reload(); return go('lib'); }
   if (d.model) { settings.model = d.model; saveSettings(); return render(); }
   if ('load' in d) { try { const p = loadModel(); render(); await p; } catch (err) { M.text = '⚠ ' + err.message; state.diag = await diagnose(); } return render(); }
+  if ('dismiss' in d) { state.crash = null; return render(); }
+  if (d.usesug) {
+    const old = state.crash; state.crash = null; settings.model = d.usesug; saveSettings(); state.view = 'settings';
+    try { M.lib ??= await import('./webllm.js'); await M.lib.deleteModelAllInfoInCache(old, appConfig()); } catch {}
+    render(); scrollTo(0, 0);
+    try { const p = loadModel(); render(); await p; } catch (err) { M.text = '⚠ ' + err.message; state.diag = await diagnose(); }
+    return render();
+  }
   if ('diag' in d) { state.diag = await diagnose(); return keepScroll(render); }
   if ('diagcopy' in d) { const t = state.diag || await diagnose(); state.diag = t; try { await navigator.clipboard.writeText(t); M.text = 'Diagnose kopiert.'; } catch { M.text = 'Kopieren nicht möglich, bitte Text markieren.'; } return keepScroll(render); }
   if ('delmodel' in d) { if (!(await confirmBox('Die Dateien des gewählten Modells vom Handy löschen? (Geschichten bleiben erhalten)'))) return; try { M.lib ??= await import('./webllm.js'); if (M.id === settings.model) { await M.engine?.unload?.(); M.engine = null; M.id = null; } await M.lib.deleteModelAllInfoInCache(settings.model, appConfig()); M.text = 'Modell gelöscht.'; } catch (err) { M.text = 'Fehler: ' + err.message; } return render(); }
@@ -715,6 +738,14 @@ function ask(title, hint, goal, goalLabel) {
 /* ================= Start ================= */
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 (async () => {
+  try {
+    const crashed = localStorage.getItem('gw-loading');
+    if (crashed) {
+      localStorage.removeItem('gw-loading');
+      if (!settings.tooBig.includes(crashed)) settings.tooBig.push(crashed);
+      saveSettings(); state.crash = crashed; M.err = 'Absturz beim Starten von ' + crashed;
+    }
+  } catch {}
   try { await reload(); } catch (e) { state.status = 'Speicher nicht verfügbar: ' + e.message; }
   render();
   if (!MOCK && navigator.gpu) {

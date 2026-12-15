@@ -109,7 +109,10 @@ const DB = (() => {
   };
 })();
 const SET_KEY = 'gw-settings';
-const settings = Object.assign({ model: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', ctx: 4096, temp: 0.85, autoload: false }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch { return {}; } })());
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const SAFARI = IOS || (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent));
+const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const settings = Object.assign({ model: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', ctx: 4096, temp: 0.85, store: SAFARI ? 'indexeddb' : 'cache' }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch { return {}; } })());
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch {} };
 try { navigator.storage?.persist?.(); } catch {}
 
@@ -120,6 +123,7 @@ const MODELS = [
   { id: 'Qwen3-1.7B-q4f16_1-MLC', name: 'Qwen 3 · 1.7B', note: 'Schnell, für ältere Handys. ca. 2 GB' },
   { id: 'Llama-3.2-3B-Instruct-q4f16_1-MLC', name: 'Llama 3.2 · 3B', note: 'Alternative, Deutsch etwas schwächer. ca. 2,3 GB' },
   { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', name: 'Qwen 2.5 · 1.5B', note: 'Notlösung für wenig Speicher. ca. 1,6 GB' },
+  { id: 'gemma3-1b-it-q4f16_1-MLC', name: 'Gemma 3 · 1B (Test)', note: 'Winzig, nur zum Ausprobieren, ob das Laden grundsätzlich klappt. ca. 0,7 GB' },
 ];
 
 const OPT = {
@@ -159,24 +163,53 @@ function setPill() {
   const ms = $('#modelStatus'); if (ms) { ms.textContent = M.text; $('#modelBar').style.width = (M.progress * 100) + '%'; }
 }
 
+const appConfig = () => ({ ...M.lib.prebuiltAppConfig, cacheBackend: settings.store });
+const NETERR = /load failed|failed to fetch|networkerror|network connection|internal error|cannot fetch|aborted|timed? ?out|QuotaExceeded|UnknownError/i;
 async function loadModel() {
   if (M.engine && M.id === settings.model) return M.engine;
   if (M.loading) throw new Error('Das Modell lädt gerade noch.');
   if (MOCK) { M.engine = mockEngine(); M.id = settings.model; setPill(); return M.engine; }
   if (!navigator.gpu) throw new Error('Dieser Browser unterstützt kein WebGPU. Auf dem iPhone: iOS 26 oder neuer mit Safari. Auf Android: aktuelles Chrome.');
-  M.loading = true; M.progress = 0; M.text = 'Starte …'; setPill();
+  M.loading = true; M.progress = 0; M.text = 'Starte …'; M.err = ''; setPill(); holdAwake(true);
   try {
     M.lib ??= await import('./webllm.js');
     if (M.engine) { try { await M.engine.unload(); } catch {} M.engine = null; }
-    M.engine = await M.lib.CreateMLCEngine(settings.model, {
-      initProgressCallback: r => { M.progress = r.progress || 0; M.text = r.text || ''; setPill(); },
-    }, { context_window_size: settings.ctx });
+    for (let attempt = 1; ; attempt++) {
+      let stage = '';
+      try {
+        M.engine = await M.lib.CreateMLCEngine(settings.model, {
+          appConfig: appConfig(),
+          initProgressCallback: r => { M.progress = r.progress || 0; M.text = stage = r.text || ''; setPill(); },
+        }, { context_window_size: settings.ctx });
+        break;
+      } catch (e) {
+        M.engine = null;
+        const msg = String(e?.message || e);
+        M.err = `Versuch ${attempt}, Speicherweg ${settings.store}\nLetzter Schritt: ${stage}\nFehler: ${e?.name || ''} ${msg}\n${String(e?.stack || '').slice(0, 600)}`;
+        console.error(e);
+        if (/device|OOM|out of memory|allocate|lost/i.test(msg) && !/fetch|load failed/i.test(msg)) throw new Error('Zu wenig Grafikspeicher. Wähle ein kleineres Modell, schließe andere Apps und Safari-Tabs und versuche es erneut.');
+        if (attempt >= 4 || !NETERR.test(msg)) throw new Error('Laden fehlgeschlagen: ' + msg);
+        M.text = `Download unterbrochen (${msg.slice(0, 60)}). Neuer Versuch ${attempt + 1}/4, Bereits geladenes bleibt erhalten …`; setPill();
+        await new Promise(r => setTimeout(r, 2500 * attempt));
+      }
+    }
     M.id = settings.model; M.text = 'Bereit. Das Modell liegt jetzt auf deinem Handy und funktioniert ab sofort auch offline.';
-  } catch (e) {
-    M.engine = null;
-    throw new Error(/device|memory|OOM|allocate/i.test(String(e)) ? 'Zu wenig Grafikspeicher. Wähle in den Einstellungen ein kleineres Modell oder schließe andere Apps.' : 'Laden fehlgeschlagen: ' + (e.message || e));
-  } finally { M.loading = false; setPill(); }
+  } finally { M.loading = false; if (!job.running) holdAwake(false); setPill(); }
   return M.engine;
+}
+
+async function diagnose() {
+  const L = [`Gerät: ${navigator.userAgent}`, `Als App geöffnet: ${STANDALONE ? 'ja' : 'nein'}`, `Modell: ${settings.model}`, `Speicherweg: ${settings.store}`, `Gedächtnis: ${settings.ctx}`];
+  try { const est = await navigator.storage.estimate(); L.push(`Speicher: belegt ${(est.usage / 1e9).toFixed(2)} GB von max. ${(est.quota / 1e9).toFixed(1)} GB`); } catch { L.push('Speicher: unbekannt'); }
+  try { L.push(`Dauerhafter Speicher: ${await navigator.storage.persisted() ? 'ja' : 'nein'}`); } catch {}
+  if (!navigator.gpu) L.push('WebGPU: NICHT vorhanden');
+  else try {
+    const ad = await navigator.gpu.requestAdapter();
+    if (!ad) L.push('WebGPU: kein Adapter');
+    else { const l = ad.limits; L.push(`WebGPU: ok, Funktionen: ${[...ad.features].join(', ') || 'keine'}`, `maxBufferSize ${Math.round(l.maxBufferSize / 1048576)} MB, maxStorageBufferBindingSize ${Math.round(l.maxStorageBufferBindingSize / 1048576)} MB, maxComputeWorkgroupStorageSize ${l.maxComputeWorkgroupStorageSize}, maxStorageBuffersPerShaderStage ${l.maxStorageBuffersPerShaderStage}`); }
+  } catch (e) { L.push('WebGPU-Fehler: ' + e.message); }
+  if (M.err) L.push('', 'Letzter Fehler:', M.err);
+  return L.join('\n');
 }
 
 function mockEngine() {
@@ -505,12 +538,19 @@ function viewSettings() {
   ${MODELS.map(m => `<button class="model ${settings.model === m.id ? 'on' : ''}" data-model="${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(m.note)}</small></button>`).join('')}
   <div class="row" style="margin-top:6px"><button class="pri" data-load ${M.loading ? 'disabled' : ''}>${M.engine && M.id === settings.model ? 'Geladen ✓' : 'Modell laden'}</button><button data-delmodel>Modell vom Handy löschen</button></div>
   <div class="bar"><i id="modelBar"></i></div><p class="status" id="modelStatus">${esc(M.text)}</p>
+  ${IOS && !STANDALONE ? '<p class="danger">Wichtig auf dem iPhone: Lege die App zuerst auf den Home-Bildschirm (Teilen → „Zum Home-Bildschirm“), öffne sie über das Symbol und lade erst dann das Modell. Safari und die Home-Bildschirm-App haben getrennte Speicher, sonst lädst du alles doppelt.</p>' : ''}
   ${navigator.gpu || MOCK ? '' : '<p class="danger">Dieser Browser bietet kein WebGPU an. Nötig ist Safari auf iOS 26 oder neuer, bzw. ein aktuelles Chrome auf Android.</p>'}
   </div>
   <div class="card"><h3>Schreibstil</h3>
   <label for="s-temp">Kreativität: ${settings.temp.toFixed(2)}</label><input id="s-temp" type="range" min="0.4" max="1.2" step="0.05" value="${settings.temp}">
   <label for="s-ctx">Gedächtnis (Kontext)</label><select id="s-ctx"><option value="4096" ${settings.ctx == 4096 ? 'selected' : ''}>Normal (4096 Tokens), spart Speicher</option><option value="8192" ${settings.ctx == 8192 ? 'selected' : ''}>Groß (8192 Tokens), merkt sich mehr, braucht mehr Speicher</option></select>
   <p class="mute">Nach einer Änderung des Gedächtnisses das Modell neu laden.</p></div>
+  <div class="card"><h3>Hilfe bei Ladeproblemen</h3>
+  <label for="s-store">Speicherweg für das Modell</label><select id="s-store">${[['indexeddb', 'IndexedDB (empfohlen fürs iPhone)'], ['cache', 'Cache-Speicher (Standard bei Chrome)'], ['opfs', 'Dateisystem (OPFS), falls beides nicht klappt']].map(([v, n]) => `<option value="${v}" ${settings.store === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
+  <p class="mute">Bricht der Download ab, versucht die App es automatisch bis zu 4-mal. Schon geladene Teile bleiben erhalten. Hilft das nicht, wechsle den Speicherweg und tippe erneut auf „Modell laden“.</p>
+  <div class="row"><button data-diag>Diagnose anzeigen</button><button data-diagcopy>Diagnose kopieren</button></div>
+  <pre id="diag" class="mute" style="white-space:pre-wrap;font-size:13px;margin:10px 0 0">${esc(state.diag || '')}</pre>
+  <p class="mute">Die Diagnose enthält nur technische Angaben zu Gerät und Browser, keine Geschichten.</p></div>
   <div class="card"><h3>Sicherung</h3><p class="mute">Alle Geschichten als eine Datei sichern oder wiederherstellen. Die Datei bleibt auf deinem Handy.</p>
   <div class="row"><button data-backup>Sicherung speichern</button><label class="hidden" for="imp">Datei</label><input id="imp" type="file" accept=".json,application/json" class="hidden"><button data-restore>Sicherung laden</button></div></div>
   <details class="card"><summary>Datenschutz: so funktioniert es</summary><p class="mute">Die App besteht nur aus Dateien, die im Browser laufen. Es gibt keinen Server, kein Konto und keine Statistik. Eine Sicherheitsregel im Code erlaubt Netzwerkzugriffe ausschließlich zum Herunterladen der Modelldateien (huggingface.co, raw.githubusercontent.com). Text kann also gar nicht woanders hin geschickt werden. Gespeichert wird alles in der IndexedDB dieses Browsers.</p></details>`;
@@ -546,6 +586,7 @@ function onInput(e) {
   else if (t.id === 'dir') state.dir = t.value;
   else if (t.id === 's-temp') { settings.temp = +t.value; saveSettings(); t.previousElementSibling.textContent = `Kreativität: ${settings.temp.toFixed(2)}`; }
   else if (t.id === 's-ctx' && e.type === 'change') { settings.ctx = +t.value; saveSettings(); M.id = null; }
+  else if (t.id === 's-store' && e.type === 'change') { settings.store = t.value; saveSettings(); M.id = null; M.text = 'Speicherweg geändert. Tippe auf „Modell laden“, das Modell wird dafür neu heruntergeladen.'; render(); }
   else if (t.id === 'imp' && e.type === 'change') restore(t.files[0]);
 }
 
@@ -599,8 +640,10 @@ async function onClick(e) {
   if ('exportTxt' in d) return download(storyText(state.cur), (state.cur.title || 'geschichte') + '.txt', 'text/plain');
   if ('delstory' in d) { if (!(await confirmBox(`„${state.cur.title}“ endgültig löschen?`))) return; await DB.del(state.cur.id); await reload(); return go('lib'); }
   if (d.model) { settings.model = d.model; saveSettings(); return render(); }
-  if ('load' in d) { try { const p = loadModel(); render(); await p; } catch (err) { M.text = err.message; } return render(); }
-  if ('delmodel' in d) { if (!(await confirmBox('Die Dateien des gewählten Modells vom Handy löschen? (Geschichten bleiben erhalten)'))) return; try { M.lib ??= await import('./webllm.js'); if (M.id === settings.model) { await M.engine?.unload?.(); M.engine = null; M.id = null; } await M.lib.deleteModelAllInfoInCache(settings.model); M.text = 'Modell gelöscht.'; } catch (err) { M.text = 'Fehler: ' + err.message; } return render(); }
+  if ('load' in d) { try { const p = loadModel(); render(); await p; } catch (err) { M.text = '⚠ ' + err.message; state.diag = await diagnose(); } return render(); }
+  if ('diag' in d) { state.diag = await diagnose(); return keepScroll(render); }
+  if ('diagcopy' in d) { const t = state.diag || await diagnose(); state.diag = t; try { await navigator.clipboard.writeText(t); M.text = 'Diagnose kopiert.'; } catch { M.text = 'Kopieren nicht möglich, bitte Text markieren.'; } return keepScroll(render); }
+  if ('delmodel' in d) { if (!(await confirmBox('Die Dateien des gewählten Modells vom Handy löschen? (Geschichten bleiben erhalten)'))) return; try { M.lib ??= await import('./webllm.js'); if (M.id === settings.model) { await M.engine?.unload?.(); M.engine = null; M.id = null; } await M.lib.deleteModelAllInfoInCache(settings.model, appConfig()); M.text = 'Modell gelöscht.'; } catch (err) { M.text = 'Fehler: ' + err.message; } return render(); }
   if ('backup' in d) return download(JSON.stringify({ app: 'geschichtenwerk', v: 1, stories: state.stories }, null, 1), 'geschichtenwerk-sicherung.json', 'application/json');
   if ('restore' in d) return $('#imp').click();
 }
@@ -675,7 +718,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   try { await reload(); } catch (e) { state.status = 'Speicher nicht verfügbar: ' + e.message; }
   render();
   if (!MOCK && navigator.gpu) {
-    try { M.lib = await import('./webllm.js'); if (await M.lib.hasModelInCache(settings.model)) { M.text = 'Modell ist auf dem Handy gespeichert, lädt beim ersten Schreiben automatisch.'; setPill(); } } catch {}
+    try { M.lib = await import('./webllm.js'); if (await M.lib.hasModelInCache(settings.model, appConfig())) { M.text = 'Modell ist auf dem Handy gespeichert, lädt beim ersten Schreiben automatisch.'; setPill(); } } catch {}
   }
 })();
 }
